@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.DS_Store
+out/
+library/
+demo_library/*/progress.json
+*.bak-*

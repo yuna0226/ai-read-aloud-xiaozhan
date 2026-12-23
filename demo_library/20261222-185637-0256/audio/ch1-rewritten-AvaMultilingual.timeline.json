@@ -1,0 +1,16 @@
+[
+ {
+  "t0": 0.05,
+  "t1": 0.92,
+  "text": "Rain",
+  "kind": "heading",
+  "b": 0
+ },
+ {
+  "t0": 3.02,
+  "t1": 8.16,
+  "text": "On wet nights, the light sat lower, as if the street had pulled it closer.",
+  "kind": "para",
+  "b": 1
+ }
+]

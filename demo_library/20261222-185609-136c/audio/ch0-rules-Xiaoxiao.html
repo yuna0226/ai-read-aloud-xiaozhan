@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2. 睡眠与记忆（第3节）</title><style>
+body{margin:0;background:#f6efe2;color:#2b2420;font:17px/1.9 "Songti SC","Noto Serif SC",Georgia,serif}
+.w{max-width:680px;margin:0 auto;padding:20px 18px 120px}h1{font-size:22px;letter-spacing:.1em}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fffaf0;border-top:1px solid #d9ccb4;padding:10px 16px;display:flex;gap:12px;align-items:center}
+.bar audio{flex:1;min-width:0}select{font:inherit;padding:2px 6px}
+.s{cursor:pointer;border-radius:4px;padding:1px 2px}.s:hover{background:#efe3cb}.s.on{background:#f3c9b9;color:#7a1f0e}
+.h{display:block;font-weight:700;margin-top:1.2em}.hint{color:#7a6d5e;font-size:13px}.br{display:block;height:.5em}</style></head>
+<body><div class="w"><h1>2. 睡眠与记忆（第3节）</h1><div class="hint">点任意一句，从那里开始听；正在读的一句会高亮。</div><div id="t"></div></div>
+<div class="bar"><audio id="a" controls src="ch0-rules-Xiaoxiao.mp3"></audio><select id="r" title="倍速"><option>0.8</option><option selected>1</option><option>1.25</option><option>1.5</option></select></div>
+<script>
+const T=[{"t0": 0.1, "t1": 3.01, "text": "睡眠与记忆，第三节，", "kind": "heading", "b": 0}, {"t0": 4.22, "t1": 14.1, "text": "结论，睡眠不足会降低次日的记忆巩固效率，研究显示，睡眠剥夺后海马体活动下降大约百分之四十。", "kind": "para", "b": 1}, {"t0": 15.06, "t1": 16.34, "text": "机制。", "kind": "heading", "b": 2}, {"t0": 18.03, "t1": 23.38, "text": "慢波睡眠阶段，海马体把白天的记忆回放给新皮层。", "kind": "item", "b": 3}, {"t0": 24.03, "t1": 31.06, "text": "快速眼动睡眠负责情绪记忆的整合，缺少这一阶段，情绪反应会更强烈。", "kind": "item", "b": 4}, {"t0": 31.73, "t1": 32.94, "text": "注意。", "kind": "heading", "b": 5}, {"t0": 34.7, "t1": 41.86, "text": "午睡二十到三十分钟有帮助，超过九十分钟可能进入深睡，醒后反而昏沉。", "kind": "item", "b": 6}, {"t0": 42.52, "t1": 47.3, "text": "该结论来自实验室样本，不能直接推到所有人群。", "kind": "item", "b": 7}], a=document.getElementById('a'), box=document.getElementById('t'), els=[];
+T.forEach((s,i)=>{
+  if(i && T[i-1].b!==s.b) box.append(Object.assign(document.createElement('span'),{className:'br'}));
+  const e=document.createElement('span'); e.className='s'+(s.kind==='heading'?' h':''); e.textContent=s.text;
+  e.onclick=()=>{a.currentTime=s.t0; a.play()}; box.append(e, ' '); els.push(e);
+});
+let cur=-1;
+a.ontimeupdate=()=>{const t=a.currentTime; const k=T.findIndex(s=>t>=s.t0 && t<s.t1+0.3);
+  if(k>=0 && k!==cur){ if(cur>=0) els[cur].classList.remove('on'); els[k].classList.add('on'); els[k].scrollIntoView({block:'center',behavior:'smooth'}); cur=k; }};
+const m=location.hash.match(/s=(\d+)/); if(m&&T[+m[1]]){cur=+m[1]; els[cur].classList.add('on'); a.addEventListener('loadedmetadata',()=>{a.currentTime=T[cur].t0}); els[cur].scrollIntoView({block:'center'});}  // #s=N 直接定位到第 N 句
+document.getElementById('r').onchange=e=>a.playbackRate=+e.target.value;
+</script></body></html>

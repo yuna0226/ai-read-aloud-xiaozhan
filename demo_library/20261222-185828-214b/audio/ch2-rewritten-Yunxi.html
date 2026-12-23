@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三、十三个声音的试音笔记</title><style>
+body{margin:0;background:#f6efe2;color:#2b2420;font:17px/1.9 "Songti SC","Noto Serif SC",Georgia,serif}
+.w{max-width:680px;margin:0 auto;padding:20px 18px 120px}h1{font-size:22px;letter-spacing:.1em}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fffaf0;border-top:1px solid #d9ccb4;padding:10px 16px;display:flex;gap:12px;align-items:center}
+.bar audio{flex:1;min-width:0}select{font:inherit;padding:2px 6px}
+.s{cursor:pointer;border-radius:4px;padding:1px 2px}.s:hover{background:#efe3cb}.s.on{background:#f3c9b9;color:#7a1f0e}
+.h{display:block;font-weight:700;margin-top:1.2em}.hint{color:#7a6d5e;font-size:13px}.br{display:block;height:.5em}</style></head>
+<body><div class="w"><h1>三、十三个声音的试音笔记</h1><div class="hint">点任意一句，从那里开始听；正在读的一句会高亮。</div><div id="t"></div></div>
+<div class="bar"><audio id="a" controls src="ch2-rewritten-Yunxi.mp3"></audio><select id="r" title="倍速"><option>0.8</option><option selected>1</option><option>1.25</option><option>1.5</option></select></div>
+<script>
+const T=[{"t0": 0.1, "t1": 3.64, "text": "三、十三个声音的试音笔记", "kind": "heading", "b": 0}, {"t0": 4.85, "t1": 8.99, "text": "有的声音像在播新闻，有的听起来就像坐在你对面。", "kind": "para", "b": 1}, {"t0": 8.94, "t1": 11.97, "text": "林舟把同一段话交给十三个人念。", "kind": "para", "b": 1}, {"t0": 11.97, "t1": 15.71, "text": "听到第七个人的时候，他忽然笑了。", "kind": "para", "b": 1}, {"t0": 16.66, "t1": 18.7, "text": "就是这个。」他说。", "kind": "para", "b": 2}, {"t0": 18.65, "t1": 22.19, "text": "他念到一半，好像自己也在想。", "kind": "para", "b": 2}, {"t0": 23.15, "t1": 25.61, "text": "选声音没有标准答案。", "kind": "para", "b": 3}, {"t0": 25.56, "t1": 30.35, "text": "你愿意听他讲二十分钟，那他就是你要找的声音。", "kind": "para", "b": 3}], a=document.getElementById('a'), box=document.getElementById('t'), els=[];
+T.forEach((s,i)=>{
+  if(i && T[i-1].b!==s.b) box.append(Object.assign(document.createElement('span'),{className:'br'}));
+  const e=document.createElement('span'); e.className='s'+(s.kind==='heading'?' h':''); e.textContent=s.text;
+  e.onclick=()=>{a.currentTime=s.t0; a.play()}; box.append(e, ' '); els.push(e);
+});
+let cur=-1;
+a.ontimeupdate=()=>{const t=a.currentTime; const k=T.findIndex(s=>t>=s.t0 && t<s.t1+0.3);
+  if(k>=0 && k!==cur){ if(cur>=0) els[cur].classList.remove('on'); els[k].classList.add('on'); els[k].scrollIntoView({block:'center',behavior:'smooth'}); cur=k; }};
+const m=location.hash.match(/s=(\d+)/); if(m&&T[+m[1]]){cur=+m[1]; els[cur].classList.add('on'); a.addEventListener('loadedmetadata',()=>{a.currentTime=T[cur].t0}); els[cur].scrollIntoView({block:'center'});}  // #s=N 直接定位到第 N 句
+document.getElementById('r').onchange=e=>a.playbackRate=+e.target.value;
+</script></body></html>

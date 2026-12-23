@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>朗读小站</title>
+<style>
+/* 粗圆字：汉字用圆体，英文数字用电脑自带的圆体；都没有时退回苹方、雅黑 */
+@font-face{font-family:Lat;src:local("Arial Rounded MT Bold"),local("ArialRoundedMTBold");font-weight:100 900;unicode-range:U+21-7E,U+C0-24F}
+:root{--round:ui-rounded,Lat,"Yuanti SC","Hiragino Maru Gothic ProN","PingFang SC","Microsoft YaHei",system-ui,sans-serif;--ui:ui-rounded,"Yuanti SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;--serif:"New York","Songti SC","STSong","Noto Serif SC",Georgia,serif;
+  --bg:#f6f4f9;--ink:#22304a;--mute:#646274;--line:#e6e2ee;--violet:#6a5e9e;--tint:#ece7f5;--bad:#a83a52;--ph:0px;--top:84px;--ease:cubic-bezier(.2,.8,.2,1);--lift:0 1px 2px #4b3f6b0d,0 10px 34px #4b3f6b12}
+body:has(#player:not([hidden])){--ph:112px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 var(--ui);padding-bottom:var(--ph);-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:3px solid #a99fd0;outline-offset:3px}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}[hidden]{display:none!important}
+.note{font-size:14px;color:var(--mute)}.err{color:var(--bad)}.grow{flex:1;min-width:0}
+/* 粗圆字再描一圈同色的边，比字体自带的粗体更厚一点 */
+.fat{font-family:var(--round);font-weight:800;-webkit-text-stroke:.022em currentColor;paint-order:stroke fill;letter-spacing:.01em;text-wrap:balance}
+.thing{display:block;width:100%;height:auto;filter:drop-shadow(0 .5em .7em #4b3f6b1c)}
+
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:var(--violet);border-radius:99px;padding:13px 28px;font-size:16px;font-weight:700;white-space:nowrap;box-shadow:var(--lift);transition:transform .25s var(--ease),background .2s}
+.pill:hover{transform:translateY(-1px);background:#fdfcff}.pill:active{transform:scale(.98)}.pill.quiet{background:none;box-shadow:none;padding-left:18px;padding-right:18px}.pill.quiet:hover{background:var(--tint)}.pill:disabled{opacity:.5;cursor:default;transform:none}
+.pill.big{padding:18px 40px;font-size:18px}
+.link{color:var(--violet);font-size:14px;border-radius:6px}.link:hover{text-decoration:underline;text-underline-offset:4px}.link.bad{color:var(--mute)}.link.bad:hover{color:var(--bad)}
+.dot{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--violet);color:#fff;transition:transform .2s var(--ease)}.dot:hover{transform:scale(1.06)}.dot.sm{width:40px;height:40px}.dot.soft{background:var(--tint);color:var(--violet)}
+select{appearance:none;-webkit-appearance:none;border:0;border-radius:99px;padding:9px 34px 9px 18px;max-width:100%;text-overflow:ellipsis;cursor:pointer;
+  background:var(--tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236a5e9e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 2 4 4 4-4'/%3E%3C/svg%3E") right 14px center no-repeat}
+select:hover{background-color:#e3dcf0}option,optgroup{color:#111;background:#fff}
+
+/* ---------- 顶上一行：衬线小标题，下面一行小字 ---------- */
+.top{height:var(--top);display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;gap:20px;padding:0 32px}
+.top .mid{text-align:center;min-width:0}.top h1{font:600 21px/1.35 var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .mid span{font-size:13px;color:var(--mute)}
+.top .end{justify-self:end;display:flex;align-items:center;gap:18px}.top .pill{padding:10px 20px;font-size:14.5px}
+.top .start{display:flex;gap:10px;align-items:center}.back{width:44px;height:44px;margin-left:-10px;border-radius:50%;display:grid;place-items:center}.back:hover{background:var(--tint)}
+
+/* ---------- 书架 ---------- */
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(10px,3.4vh,44px) 24px 0}
+.hero .pic{width:clamp(170px,31vh,300px);transition:transform .5s var(--ease)}.hero .pic:hover{transform:translateY(-6px) rotate(-1.5deg)}
+.hero h2{font-size:clamp(32px,4.3vw,58px);line-height:1.25;max-width:17em;margin-top:clamp(16px,3vh,34px)}.hero h2.long{font-size:clamp(28px,3.2vw,44px)}
+.hero .sub{font-size:17px;color:var(--mute);margin-top:12px}.hero .last{color:var(--mute);text-wrap:balance;max-width:36em;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hero .bar{margin-top:clamp(22px,4vh,40px);justify-content:center}
+.shelf{display:flex;flex-wrap:wrap;justify-content:center;gap:48px 20px;max-width:1180px;margin:clamp(56px,10vh,110px) auto 0;padding:0 24px}
+.shelf button{width:200px;display:flex;flex-direction:column;align-items:center;text-align:center}.shelf .pic{width:112px;margin-bottom:16px;transition:transform .45s var(--ease)}.shelf button:hover .pic{transform:translateY(-7px) rotate(-3deg)}
+.shelf b{font:700 17px/1.45 var(--round);text-wrap:balance;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.shelf small{font-size:13px;color:var(--mute);margin-top:4px}
+.shelf .new{animation:pop .7s var(--ease) backwards}@keyframes pop{from{opacity:0;transform:scale(.6)}}
+.foot{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;max-width:46em;margin:72px auto 0;padding:0 24px 40px}
+.bar{display:flex;gap:12px 14px;align-items:center;flex-wrap:wrap}
+
+/* ---------- 一本书：左边目录，右边一个物件、一句话 ---------- */
+.page{display:grid;grid-template-columns:336px minmax(0,1fr);grid-template-rows:var(--top) auto}.page .top{grid-column:1/-1;position:sticky;top:0;z-index:3;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.side{position:sticky;top:var(--top);height:calc(100dvh - var(--top) - var(--ph));display:flex;flex-direction:column;padding:4px 0 18px 22px}
+.side>.note{padding:0 16px}#bookbar{padding:14px 12px 2px;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;font-size:14px}#bookbar span{padding-left:4px}#bookbar .link{white-space:nowrap}#bookbar:empty{display:none}#bookbar .pill{padding:9px 20px;font-size:14.5px}
+.toc{flex:1;min-height:100px;overflow:auto;margin-top:12px;padding:2px 4px 12px 2px;scrollbar-width:thin;scrollbar-color:#d6cfe4 transparent}
+.toc li{display:flex;align-items:center;border-radius:18px;padding:0 6px 0 14px}.toc li:not(.tip):hover{background:#efebf6}.toc li.on,.toc li.on:hover{background:#fff;box-shadow:0 1px 2px #4b3f6b0d,0 4px 16px #4b3f6b0d}
+.toc .tip{display:block;padding:4px 14px 12px;font-size:13px}.toc .tip svg{vertical-align:-3px;color:var(--violet)}
+.toc .go{display:flex;gap:12px;flex:1;min-width:0;text-align:left;padding:11px 0;line-height:1.5}.toc .t{flex:1;min-width:0}.toc .on .t{font-weight:700}
+.toc .st{font-size:13px;white-space:nowrap;padding-top:1px;font-variant-numeric:tabular-nums;color:var(--mute)}.toc .st.ok{color:var(--violet)}.toc .st.err{color:var(--bad)}
+.toc .prep{flex:none;width:36px;height:36px;margin-left:4px;border-radius:50%;display:grid;place-items:center;color:var(--violet)}.toc .prep:not(:disabled):is(button):hover{background:var(--tint)}.toc .prep:disabled{cursor:default}
+.toc :focus-visible{outline-offset:-3px}.spin{animation:spin 1.1s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
+.side .tools{display:flex;gap:20px;padding:12px 16px 0}
+
+.side,#toc{z-index:2}.stage{min-width:0;min-height:calc(100dvh - var(--top) - var(--ph));display:flex;flex-direction:column;align-items:center;padding:0 clamp(20px,5vw,80px) 28px}
+.stage .pic{flex:none;width:clamp(120px,25vh,224px);margin-top:clamp(4px,2vh,22px);transition:width .45s var(--ease)}.stage[data-view=all] .pic,.stage[data-view=edit] .pic{width:92px}
+.playing .stage .thing{animation:sway 5s ease-in-out infinite alternate;transform-origin:50% 88%}@keyframes sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
+#script{width:100%;flex:1;display:flex;flex-direction:column;align-items:center;min-height:0}
+#script h2{font-size:clamp(30px,3.5vw,50px);line-height:1.28;text-align:center;margin-top:22px;max-width:16em}#script h2.long{font-size:clamp(26px,2.7vw,38px)}
+.say{flex:1;min-height:150px;width:100%;display:grid;place-items:center;padding:12px 0}
+#big{max-width:21em;line-height:1.42;text-align:center;border-radius:24px;cursor:pointer}#big.in{animation:rise .5s var(--ease)}@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.hop{display:flex;align-items:center;gap:6px;max-width:min(640px,100%);color:var(--mute);margin-bottom:22px}.hop button{padding:8px 12px;border-radius:99px;display:flex;align-items:center;gap:8px;min-width:0}.hop button:hover:not(:disabled){background:var(--tint)}.hop button:disabled{opacity:.35;cursor:default}.hop svg{flex:none}.hop span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}.stage[data-view=all] .acts{position:sticky;bottom:calc(var(--ph) + 18px);z-index:2;margin-top:28px}
+.gs{margin-top:14px;text-align:center;min-height:1.65em}.gs:empty{display:none}
+.make{display:flex;flex-direction:column;align-items:center;text-align:center;gap:22px;margin-top:14px;max-width:37em}.make .bar{justify-content:center}.make .note{text-wrap:balance}
+.bar.links{gap:22px}
+.seg{display:inline-flex;background:var(--tint);border-radius:99px;padding:4px}.seg button{padding:6px 16px;border-radius:99px;font-size:14px;color:var(--mute);white-space:nowrap}.seg button[aria-pressed=true]{background:#fff;color:var(--violet);font-weight:700;box-shadow:0 1px 4px #4b3f6b1a}
+.text{width:100%;max-width:33em;margin-top:34px;font-size:20px;line-height:2.05;line-break:strict}.text p{margin:0 0 .85em}.text .heading{font:800 25px/1.5 var(--round);margin-top:1.5em}.text .item{padding-left:1.2em}
+.s{cursor:pointer;border-radius:8px;transition:color .4s,background .3s}.s:hover{background:var(--tint)}.text .s.on{background:#e6dff2;box-shadow:0 0 0 .16em #e6dff2;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.text.live .s{color:var(--mute)}.text.live .s.on{color:var(--ink)}
+textarea{width:100%;height:340px;border:0;border-radius:24px;padding:20px 24px;font-size:17px;line-height:1.9;resize:vertical;background:#fff;box-shadow:var(--lift)}
+input[type=text]{width:100%;border:0;border-radius:18px;background:var(--bg);padding:13px 20px;font-size:17px;margin-bottom:14px}dialog textarea{background:var(--bg);box-shadow:none}
+.edit{width:100%;max-width:44em;margin-top:22px;display:grid;gap:18px}
+
+/* 声音和稿子：平时收着 */
+#panel{position:fixed;z-index:4;right:24px;top:var(--top);bottom:calc(var(--ph) + 20px);width:min(392px,calc(100vw - 32px));height:max-content;max-height:calc(100dvh - var(--top) - var(--ph) - 20px);overflow:auto;background:#fff;border-radius:32px;padding:26px 28px 28px;box-shadow:0 2px 4px #4b3f6b0f,0 24px 70px #4b3f6b26;animation:rise .35s var(--ease)}
+#panel .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}#panel h2,dialog h2{font-size:25px;line-height:1.35}#panel h3{font-size:14px;font-weight:700;margin:24px 0 6px}#panel .make{align-items:flex-start;text-align:left;margin:0;gap:14px}#panel .make .bar{justify-content:flex-start}
+.x{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--mute)}.x:hover{background:var(--tint)}
+.takes li{display:flex;gap:14px;align-items:center;padding:7px 0}.takes b,.vlist b{font:700 17px/1.4 var(--round);margin-right:10px}
+
+/* ---------- 播放条：一颗白色的胶囊 ---------- */
+#player{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:min(1080px,calc(100vw - 40px));height:76px;z-index:5;background:#fff;border-radius:99px;box-shadow:0 2px 4px #4b3f6b0f,0 16px 50px #4b3f6b1f;display:grid;grid-template-columns:auto minmax(0,190px) minmax(110px,1fr) auto auto auto;gap:18px;align-items:center;padding:0 18px 0 14px}
+#player .now{text-align:left;line-height:1.45;min-width:0;border-radius:10px}#player .now span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pt{font-weight:700}#ps{font-size:13px;color:var(--mute)}
+.seek{position:relative;height:36px;display:flex;align-items:center}.seek .rail{width:100%;height:10px;border-radius:9px;background:var(--tint);overflow:hidden}#fill{display:block;height:100%;width:0;border-radius:9px;background:#a99cd0}.seek input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.seek:has(:focus-visible){outline:3px solid #a99fd0;outline-offset:2px;border-radius:12px}
+#peek{position:absolute;bottom:calc(100% + 16px);left:0;max-width:min(420px,60vw);background:#fff;border-radius:18px;box-shadow:0 10px 40px #4b3f6b2b;font-size:16px;line-height:1.6;padding:10px 18px;pointer-events:none;width:max-content}
+.time i{font-style:normal}.time{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}#player .ctl{display:flex}#player .ctl button{width:42px;height:42px;border-radius:50%;font-size:14px;font-weight:700;color:var(--violet)}#player .ctl button:hover{background:var(--tint)}
+.rate{display:flex;gap:8px}#player select{font-size:14px}#pv{width:158px}
+
+body:has(#player:not([hidden]))::after{content:'';position:fixed;left:0;right:0;bottom:0;height:calc(var(--ph) + 14px);background:linear-gradient(transparent,var(--bg) 55%);pointer-events:none;z-index:1}
+
+/* ---------- 弹窗、拖拽、提示 ---------- */
+dialog{border:0;border-radius:36px;padding:34px 38px 30px;width:min(620px,94vw);max-height:90dvh;color:var(--ink);background:#fff;box-shadow:0 30px 90px #4b3f6b33}dialog::backdrop{background:#e9e4f2cc;backdrop-filter:blur(3px)}
+dialog h2{margin-bottom:14px}dialog p+p{margin-top:10px}dialog .bar{justify-content:flex-end;gap:22px;margin:24px 0 0}dialog textarea{height:250px}dialog .pill{box-shadow:none}dialog .pill{background:var(--tint)}dialog .pill.main{background:var(--violet);color:#fff}dialog .pill.main:hover{background:#5d5190}dialog .pill.bad,dialog .pill.bad:hover{background:var(--bad)}#panel .pill{background:var(--tint);box-shadow:none}
+.vlist{max-height:50vh;overflow:auto;margin-top:14px}.vlist h3{font-size:14px;margin:18px 0 4px}.vlist .row{display:flex;gap:16px;align-items:center;padding:7px 16px 7px 8px;border-radius:99px}.vlist .row.on{background:var(--bg)}
+.things{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-height:56vh;overflow:auto;padding:4px}.things button{padding:12px 10px 8px;border-radius:22px;font-size:13px;color:var(--mute)}.things button:hover{background:var(--bg)}.things .on{background:var(--tint);color:var(--violet);font-weight:700}
+#drop{position:fixed;inset:0;display:none;place-items:center;text-align:center;z-index:20;pointer-events:none;background:#f6f4f9f2;color:var(--mute);font-size:17px}#drop.on{display:grid}#drop .thing{width:210px;margin:0 auto 20px}#drop b{font-size:clamp(34px,5vw,60px);line-height:1.3;display:block;color:var(--ink);margin-bottom:8px}
+#toasts{position:fixed;right:24px;bottom:calc(var(--ph) + 22px);width:min(380px,calc(100vw - 40px));z-index:10;display:grid;gap:10px}
+.toast{background:#fff;border-radius:24px;padding:14px 20px;display:flex;gap:14px;align-items:flex-start;overflow-wrap:anywhere;box-shadow:0 2px 4px #4b3f6b0f,0 14px 44px #4b3f6b2b;animation:rise .4s var(--ease)}.toast.bad{background:#fbe8ec;color:#7d2338}.toast div{flex:1;min-width:0}.toast button{color:var(--violet);font-weight:700;white-space:nowrap}.toast.bad button{color:inherit}
+#old{background:var(--ink);color:#fff;padding:12px 32px;text-align:center}
+.scrim,.only-s{display:none}
+
+/* 点一本书：物件从书架上走到正文上面 */
+::view-transition-group(thing){animation-duration:.6s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+
+@media(min-width:1181px){.stage{transition:padding .4s var(--ease)}.page:has(#panel:not([hidden])) .stage{padding-right:436px}}
+@media(max-width:1180px){.page{grid-template-columns:290px minmax(0,1fr)}#player{gap:14px;grid-template-columns:auto minmax(0,140px) minmax(80px,1fr) auto auto auto}.time #t1,.time i{display:none}#pv{width:112px}}
+@media(max-width:860px){
+  :root{--top:68px}body:has(#player:not([hidden])){--ph:136px}
+  .top{padding:0 16px;gap:8px}.top h1{font-size:18px}.home-top{grid-template-columns:minmax(0,auto) 1fr}.home-top .start{display:none}.home-top .mid{text-align:left}.home-top .end{gap:14px}
+  .hero .pic{width:clamp(150px,27vh,210px)}.hero h2{font-size:32px}.hero h2.long{font-size:27px}.hero .sub{font-size:16px}.pill.big{padding:16px 32px;font-size:17px}
+  .shelf{gap:36px 8px;padding:0 12px}.shelf button{width:calc(50% - 4px);padding:0 8px}.shelf .pic{width:96px;margin-bottom:12px}.shelf b{font-size:16px}
+  .page{display:block}.only-s{display:inline-flex}.page .top{grid-template-columns:auto minmax(0,1fr) auto;height:auto;min-height:var(--top);padding-top:8px;row-gap:8px}.page .top .mid{padding-right:10px}.page .top .end{grid-column:1/-1;justify-self:center;padding-bottom:6px;gap:10px}.page .top .pill{padding:8px 16px;font-size:14px}
+  .scrim{display:block;position:fixed;inset:0;background:#ddd6eacc;z-index:6;opacity:0;pointer-events:none;transition:opacity .3s}.side{position:fixed;z-index:7;left:0;right:0;top:auto;bottom:0;height:min(76dvh,640px);background:var(--bg);border-radius:32px 32px 0 0;padding:22px 12px 18px;transform:translateY(102%);visibility:hidden;transition:transform .4s var(--ease),visibility 0s .4s}
+  .toc-open .side{transform:none;visibility:visible;transition:transform .4s var(--ease)}.toc-open .scrim{opacity:1;pointer-events:auto}
+  .stage{min-height:calc(100dvh - 118px - var(--ph));padding:0 20px 18px}.stage .pic{width:clamp(96px,18vh,150px)}.text{font-size:19px;line-height:1.95}.hop{margin-bottom:14px}
+  #panel{right:0;left:0;top:auto;bottom:0;z-index:8;width:100%;max-height:82dvh;border-radius:32px 32px 0 0;padding:22px 22px 28px}
+  #player{bottom:12px;width:calc(100vw - 24px);height:116px;border-radius:34px;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-rows:auto 26px;gap:2px 10px;padding:12px 16px 10px}.seek{grid-column:1/-1;grid-row:2;height:26px}.time{display:none}#player #spd{display:none}#pv{width:92px;padding-left:14px;padding-right:28px}#player .ctl button{width:38px}#toasts{right:20px}
+  dialog{padding:28px 24px 24px;border-radius:30px}
+}
+@media(prefers-reduced-motion:reduce){*,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="old" hidden>这个页面连着旧版程序，新功能用不了。关掉运行它的终端窗口，再双击「启动朗读小站」。</div>
+<div id="view"></div>
+<div id="player" hidden>
+  <button id="pp" class="dot" data-a="toggle" aria-label="播放"></button>
+  <button class="now" data-a="goto-now" title="回到正在念的地方"><span id="pt"></span><span id="ps"></span></button>
+  <div class="seek"><div class="rail"><i id="fill"></i></div><input type="range" id="seek" min="0" max="1000" value="0" aria-label="播放进度"><div id="peek" aria-hidden="true" hidden></div></div>
+  <div class="time"><span id="t0">0:00</span><i> / </i><span id="t1">0:00</span></div>
+  <div class="ctl"><button data-a="back" aria-label="后退 15 秒">−15</button><button data-a="fwd" aria-label="前进 15 秒">+15</button></div>
+  <div class="rate"><select id="pv" aria-label="换声音" title="换声音，从正在听的这一句接着念"></select><select id="spd" aria-label="播放倍速"><option value=".8">0.8 倍</option><option value="1" selected>1 倍</option><option value="1.25">1.25 倍</option><option value="1.5">1.5 倍</option></select></div>
+</div>
+<audio id="au" preload="metadata"></audio>
+<input type="file" id="file" multiple hidden accept=".pdf,.doc,.docx,.rtf,.md,.markdown,.txt">
+<div id="drop"><div><span id="dropic"></span><b class="fat">松手，放进书架</b>Word、PDF、MD、TXT 都行，可以一次放好几个</div></div>
+<div id="toasts" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], au=$('#au'), dlg=$('#dlg');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const api=async(m,u,b)=>{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok)throw new Error(j.error||'出错了');return j};
+const clock=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const mins=s=>s<60?`${Math.round(s)} 秒`:s<3600?`${Math.round(s/60)} 分钟`:`${(s/3600).toFixed(1)} 小时`;
+const count=n=>n>=10000?`${(n/10000).toFixed(1)} 万字`:`${n} 字`;
+const ICON={play:'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5v15l12-7.5z" fill="currentColor"/></svg>',pause:'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z" fill="currentColor"/></svg>'};
+const svg=(p,c='')=>`<svg class="${c}" width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const MINI={get:svg('<path d="M10 2.5v10M5.8 8.6 10 12.8l4.2-4.2M3 16.8h14"/>'),play:svg('<path d="M6 3.5v13L16.5 10z" fill="currentColor"/>'),pause:svg('<path d="M6.5 4v12M13.5 4v12" stroke-width="3"/>'),busy:svg('<path d="M10 2.5a7.5 7.5 0 1 1-7.5 7.5"/>','spin'),off:svg('<path d="m5 5 10 10M15 5 5 15"/>')};
+
+/* 小物件：全部用代码画的，光从左上来。HUE 里每种颜色三档：亮、中、暗 */
+const HUE={sage:['#d3dfc6','#a9c09a','#7f9c78'],lilac:['#e4d9ef','#c3b2da','#9a86bb'],pink:['#f8dfe2','#ecc0c8','#d1929f'],cream:['#fffaf0','#f3e8d4','#d9c6a4'],sky:['#dbe8f2','#b3cde0','#83a6c2'],ink:['#5d5f70','#3b3d4b','#23242e'],butter:['#fbecc0','#f0d68f','#d3ad5a'],clay:['#f0c4ad','#dc9d80','#b87458'],wood:['#ecd2ae','#d4b083','#a98356'],steel:['#f4f5f8','#cfd3dc','#9aa0ae'],milk:['#ffffff','#f7f5f8','#dedbe5'],tea:['#dba56c','#c08650','#96612f']};
+const DEFS=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(HUE).map(([k,[a,b,c]])=>`<linearGradient id="l-${k}" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient><linearGradient id="c-${k}"><stop stop-color="${b}"/><stop offset=".28" stop-color="${a}"/><stop offset=".62" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient><radialGradient id="r-${k}" cx=".36" cy=".3" r=".78"><stop stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>`).join('')}<filter id="cut" x="-12%" y="-12%" width="124%" height="124%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.8"/><feGaussianBlur stdDeviation="1.3"/><feComponentTransfer result="m"><feFuncA type="linear" slope="5" intercept="-1.6"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="m" operator="in" result="w"/><feMerge><feMergeNode in="w"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>`;
+const L=(k)=>`fill="url(#l-${k})"`,C=k=>`fill="url(#c-${k})"`,R=k=>`fill="url(#r-${k})"`,W=(o=.5)=>`fill="#fff" opacity="${o}"`,ST=(k,w)=>`fill="none" stroke="${k}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+const leaf=(x,y,r,s,k='sage')=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M0 0C-24-18-27-54 0-84 27-54 24-18 0 0z" ${L(k)}/><path d="M0-4V-72M0-24-13-36M0-24 13-36M0-44-12-56M0-44 12-56" ${ST('#fff',1.6)} opacity=".5"/></g>`;
+const bead=(x,y,k)=>`<ellipse cx="${x}" cy="${y}" rx="10.5" ry="7" ${R(k)}/>`;
+const THINGS={
+badge:['工牌',`<path d="M78 6 97 60M122 6l-19 54" stroke="#b7a4d1" stroke-width="12"/><path d="M81 6 99 58" stroke="#d9cbe9" stroke-width="3"/><rect x="91" y="52" width="18" height="24" rx="5" ${C('steel')}/><circle cx="100" cy="60" r="2.6" fill="#8b91a0"/><rect x="48" y="70" width="104" height="122" rx="14" ${L('sky')}/><rect x="86" y="77" width="28" height="7" rx="3.5" fill="#fff"/><rect x="57" y="92" width="86" height="91" rx="8" fill="#fffdfb"/><rect x="80" y="100" width="40" height="44" rx="8" fill="#efe9f5"/><circle cx="100" cy="117" r="9" ${R('clay')}/><path d="M83 144c0-11 7-15 17-15s17 4 17 15z" ${L('lilac')}/><rect x="72" y="152" width="56" height="7" rx="3.5" fill="#c9cbd8"/><rect x="82" y="165" width="36" height="5" rx="2.5" fill="#e2e2ea"/><path d="M57 100a8 8 0 0 1 8-8h32L57 150z" ${W(.35)}/>`],
+tea:['一杯茶',`<ellipse cx="94" cy="160" rx="78" ry="17" ${L('pink')}/><ellipse cx="94" cy="156" rx="78" ry="16" ${C('milk')}/><ellipse cx="94" cy="156" rx="48" ry="8" fill="#e6dfe9"/><path d="M138 86c28-9 42 7 35 27-6 17-24 24-44 21" ${ST('#dfa9b4',10)}/><path d="M139 83c27-8 40 6 34 24" ${ST('#f6dadd',3)}/><path d="M38 66h108c0 52-14 90-54 90S38 118 38 66z" ${C('pink')}/><path d="M50 78c1 34 8 56 22 68" ${ST('#fff',6)} opacity=".45"/><ellipse cx="92" cy="66" rx="54" ry="15" fill="#fbe9ea"/><ellipse cx="92" cy="68" rx="47" ry="11.5" ${L('tea')}/><ellipse cx="78" cy="65" rx="18" ry="3.4" ${W(.35)}/><path d="M118 74c5 12 2 20 4 32" ${ST('#fff',2)}/><rect x="110" y="104" width="24" height="28" rx="4" transform="rotate(8 122 118)" ${L('butter')}/><path d="M122 124c-9-6-7-14-1-12 6-4 10 5 1 12z" transform="rotate(8 122 118)" fill="#b98f3f" opacity=".7"/>`],
+plant:['盆栽',`${leaf(98,122,-66,.86)}${leaf(102,122,64,.9)}${leaf(97,124,-36,1.12)}${leaf(103,124,34,1.16)}${leaf(100,126,-3,1.36)}<path d="M66 134h68l-7 50q-1 8-9 8H82q-8 0-9-8z" ${C('clay')}/><rect x="59" y="118" width="82" height="20" rx="7" ${C('clay')}/><rect x="59" y="134" width="82" height="5" rx="2.5" fill="#9c5f45" opacity=".28"/><path d="M80 146l4 34" ${ST('#fff',5)} opacity=".35"/>`],
+computer:['小电脑',`<path d="M62 158h76l8 26q1 6-6 6H60q-7 0-6-6z" ${L('cream')}/><rect x="28" y="14" width="144" height="148" rx="20" ${L('cream')}/><rect x="28" y="14" width="144" height="148" rx="20" ${ST('#cdb892',1.5)} opacity=".5"/><rect x="42" y="28" width="116" height="92" rx="16" fill="#d8cbb4"/><rect x="47" y="33" width="106" height="82" rx="13" ${L('ink')}/><path d="M80 60v13M120 60v13" ${ST('#dcd0f0',7)}/><path d="M82 88c10 9 26 9 36 0" ${ST('#dcd0f0',5)}/><path d="M60 33h40L47 96V46a13 13 0 0 1 13-13z" ${W(.09)}/><rect x="98" y="136" width="56" height="7" rx="3.5" fill="#a8977a"/><circle cx="52" cy="140" r="5" ${R('sage')}/><circle cx="67" cy="140" r="5" ${R('clay')}/>`],
+abacus:['算盘',`<rect x="18" y="44" width="164" height="116" rx="12" ${L('wood')}/><rect x="31" y="57" width="138" height="90" rx="4" fill="#fbf6ee"/>${[46,68,90,112,134,156].map((x,i)=>`<path d="M${x-1} 57v90" stroke="#c7a67b" stroke-width="3.4"/>${bead(x-1,i%3==1?79:65,'clay')}${[0,1,2,3].map(j=>bead(x-1,(j<[2,0,3,1,4,2][i]?101:111)+j*12-(j<[2,0,3,1,4,2][i]?0:0)-(j>=[2,0,3,1,4,2][i]?1.5:0),'butter')).join('')}`).join('')}<rect x="28" y="87" width="144" height="7" ${L('wood')}/><path d="M26 52h140" ${ST('#fff',4)} opacity=".4"/>`],
+lens:['放大镜',`<g transform="rotate(-45 84 82)"><rect x="75" y="136" width="18" height="20" rx="3" ${C('steel')}/><rect x="72" y="150" width="24" height="62" rx="11" ${C('wood')}/></g><circle cx="80" cy="78" r="62" ${L('steel')}/><circle cx="80" cy="78" r="50" fill="#f3f8fc"/><circle cx="80" cy="78" r="50" ${R('sky')} opacity=".55"/><path d="M44 74c2-20 14-32 32-34" ${ST('#fff',8)} opacity=".9"/><path d="M104 110c7-5 12-12 14-20" ${ST('#fff',5)} opacity=".6"/>`],
+clock:['闹钟',`<path d="M62 162 48 184M138 162l14 22" ${ST('#b98a43',11)}/><path d="M100 30V20" ${ST('#b9bdc8',7)}/><path d="M28 62a32 32 0 0 1 54-32z" ${L('butter')}/><path d="M172 62a32 32 0 0 0-54-32z" ${L('butter')}/><circle cx="100" cy="108" r="70" ${L('butter')}/><circle cx="100" cy="108" r="55" fill="#fffdf8"/><path d="M100 60v8M100 148v8M52 108h8M140 108h8" ${ST('#c9b88f',4)}/><path d="M100 108V76M100 108l22 14" ${ST('#3b3d4b',7)}/><circle cx="100" cy="108" r="5.5" fill="#dc9d80"/><path d="M44 92c5-16 15-26 28-32" ${ST('#fff',5)} opacity=".6"/>`],
+letter:['一封信',`<rect x="18" y="46" width="164" height="112" rx="10" ${L('pink')}/><path d="M22 154 84 98M178 154l-62-56" ${ST('#c98896',2.5)} opacity=".5"/><path d="M20 52q4-6 10-6h140q6 0 10 6l-70 58q-10 8-20 0z" fill="#f7dde0"/><path d="M20 52l70 58q10 8 20 0l70-58" ${ST('#d79aa7',2.5)} opacity=".6"/><circle cx="100" cy="106" r="20" ${R('clay')}/><path d="M100 117c-16-10-12-22-4-20 2 0 4 2 4 4 0-2 2-4 4-4 8-2 12 10-4 20z" fill="#fff" opacity=".75"/>`],
+gourd:['葫芦',`<path d="M100 32c0-14 6-20 16-22" ${ST('#8b9b62',8)}/><path d="M100 28c22 0 32 14 32 31 0 13-6 20-8 27 0 6 6 9 14 16 12 10 20 23 20 38 0 32-26 50-58 50s-58-18-58-50c0-15 8-28 20-38 8-7 14-10 14-16-2-7-8-14-8-27 0-17 10-31 32-31z" ${R('butter')}/><path d="M80 52c2-8 7-12 13-13M60 142c0-16 8-25 18-31" ${ST('#fff',7)} opacity=".6"/><path d="M75 88c16 8 34 8 50 0" ${ST('#c86f63',7)}/><path d="M118 91c10 8 13 17 13 25" ${ST('#c86f63',4)}/><path d="M125 114h12l3 34h-18z" fill="#cf7d70"/><path d="M128 122v24M134 122v24" ${ST('#b45d52',1.6)}/>`],
+camera:['相机',`<path d="M66 60l9-18q3-6 10-6h30q7 0 10 6l9 18z" ${L('steel')}/><rect x="18" y="54" width="164" height="108" rx="20" ${L('ink')}/><path d="M18 74q0-20 20-20h124q20 0 20 20v6H18z" ${C('steel')}/><rect x="140" y="62" width="26" height="12" rx="4" fill="#fbecc0"/><circle cx="40" cy="68" r="6" ${R('clay')}/><circle cx="100" cy="110" r="44" ${L('steel')}/><circle cx="100" cy="110" r="35" ${R('ink')}/><circle cx="100" cy="110" r="22" fill="#5f6f92"/><circle cx="100" cy="110" r="22" ${R('sky')} opacity=".45"/><circle cx="91" cy="100" r="7" ${W(.85)}/><circle cx="109" cy="119" r="3.4" ${W(.5)}/>`],
+piggy:['存钱罐',`<circle cx="104" cy="32" r="19" ${R('butter')}/><circle cx="104" cy="32" r="12.5" ${ST('#d3ad5a',2.5)}/><path d="M58 150l4 34h20l3-24M122 158l3 26h20l5-36" ${L('pink')}/><path d="M176 92c12-2 14-14 5-16" ${ST('#e0a5b1',6)}/><path d="M40 78 34 46q18 0 30 16z" ${L('pink')}/><ellipse cx="104" cy="112" rx="76" ry="58" ${R('pink')}/><rect x="14" y="96" width="32" height="38" rx="14" ${L('pink')}/><path d="M25 108v13M35 108v13" ${ST('#c27f8e',5)}/><circle cx="58" cy="92" r="5" fill="#3b3d4b"/><rect x="82" y="53" width="46" height="8" rx="4" fill="#b9788a"/><path d="M80 72c16-8 38-8 54 2" ${ST('#fff',7)} opacity=".5"/>`],
+suitcase:['行李箱',`<path d="M76 46V16h48v30" ${ST('#aab0bd',9)}/><path d="M76 40V16h30" ${ST('#e6e8ee',3)}/><rect x="60" y="176" width="20" height="16" rx="7" ${L('ink')}/><rect x="120" y="176" width="20" height="16" rx="7" ${L('ink')}/><rect x="40" y="40" width="120" height="144" rx="22" ${L('lilac')}/><path d="M66 54v116M89 54v116M112 54v116M135 54v116" ${ST('#8c78ae',4)} opacity=".35"/><path d="M62 54v116M85 54v116M108 54v116M131 54v116" ${ST('#fff',3)} opacity=".45"/><rect x="82" y="33" width="36" height="12" rx="6" ${L('ink')}/><circle cx="128" cy="140" r="19" ${R('butter')}/><path d="M118 142l8 6 12-14" ${ST('#a77f2c',4.5)}/>`],
+phones:['耳机',`<path d="M34 118C28 54 58 20 100 20s72 34 66 98" ${ST('#b7a4d1',17)}/><path d="M42 84c6-36 28-54 56-55" ${ST('#e4d9ef',5)}/><rect x="40" y="104" width="24" height="66" rx="12" ${L('ink')}/><rect x="136" y="104" width="24" height="66" rx="12" ${L('ink')}/><rect x="14" y="98" width="38" height="78" rx="19" ${L('lilac')}/><rect x="148" y="98" width="38" height="78" rx="19" ${L('lilac')}/><path d="M25 116v26M159 116v26" ${ST('#fff',6)} opacity=".55"/>`],
+pot:['小锅',`<path d="M30 104H12M170 104h18" ${ST('#83a6c2',15)}/><path d="M28 86h144v60q0 34-34 34H62q-34 0-34-34z" ${C('sky')}/><path d="M44 104v40q0 14 10 20" ${ST('#fff',7)} opacity=".5"/><path d="M24 84C28 52 58 40 100 40s72 12 76 44z" ${L('sky')}/><rect x="20" y="78" width="160" height="13" rx="6.5" ${C('steel')}/><path d="M50 66c10-9 22-13 36-14" ${ST('#fff',6)} opacity=".6"/><rect x="92" y="28" width="16" height="16" ${C('steel')}/><circle cx="100" cy="24" r="12" ${R('wood')}/>`],
+lamp:['台灯',`<ellipse cx="94" cy="180" rx="52" ry="12" ${L('sage')}/><ellipse cx="94" cy="175" rx="52" ry="11" ${C('sage')}/><path d="M94 172 58 112 112 62" ${ST('#9aa0ae',9)}/><path d="M91 168 56 112 108 64" ${ST('#e9ebf0',3)}/><circle cx="58" cy="112" r="9" ${R('steel')}/><g transform="rotate(38 124 58)"><ellipse cx="124" cy="94" rx="24" ry="13" fill="#fdf0c4"/><path d="M106 30h36q6 0 9 8l20 48q3 9-8 9H85q-11 0-8-9l20-48q3-8 9-8z" ${C('sage')}/><path d="M102 44 88 82" ${ST('#fff',6)} opacity=".55"/><rect x="112" y="18" width="24" height="15" rx="6" ${C('steel')}/></g>`],
+yarn:['毛线球',`<path d="M42 30l92 116M160 24 74 146" ${ST('#d4b083',8)}/><circle cx="40" cy="28" r="9" ${R('clay')}/><circle cx="162" cy="22" r="9" ${R('clay')}/><path d="M148 160c16 16 34 4 28-8-4-8-14-4-12 4 3 14 24 22 28 10" ${ST('#b3a0cf',6)}/><circle cx="98" cy="118" r="68" ${R('lilac')}/><g ${ST('#8f7ab2',3)} opacity=".6"><path d="M36 92c30-22 78-30 118-10M32 108c34-24 88-32 130-10M31 124c36-26 94-32 134-8M34 140c28-20 66-28 104-20"/><path d="M62 64c-8 34 4 82 38 120M78 56c-8 36 6 88 44 124M50 72c-8 32 0 72 26 108"/><path d="M106 176c10-26 32-46 58-50M94 180c8-32 34-60 70-66M122 178c8-16 22-30 40-36"/></g><path d="M58 82c8-10 18-16 30-18" ${ST('#fff',7)} opacity=".5"/>`],
+boat:['纸船',`<path d="M100 26 142 110H58z" ${L('sky')}/><path d="M100 26v84H58z" fill="#eaf2f8"/><path d="M8 96l50 14h84l50-14-38 66q-4 8-13 8H59q-9 0-13-8z" ${L('milk')}/><path d="M8 96l50 14 42 60H59q-9 0-13-8z" fill="#e4edf5"/><path d="M192 96l-50 14-42 60h41q9 0 13-8z" fill="#c5d8e7"/><path d="M58 110h84l-42 60z" fill="#f7fafc"/><path d="M8 96l50 14h84l50-14" ${ST('#9dbad0',2)} opacity=".7"/>`],
+house:['小房子',`<rect x="128" y="26" width="20" height="40" rx="3" ${C('wood')}/><path d="M36 88h128v88q0 12-12 12H48q-12 0-12-12z" ${L('cream')}/><path d="M92 20q8-7 16 0l78 66q6 6-2 10-6 3-14 3H30q-8 0-14-3-8-4-2-10z" ${L('clay')}/><path d="M30 84 98 27" ${ST('#fff',5)} opacity=".4"/><path d="M84 188v-38q0-16 16-16t16 16v38z" ${L('sage')}/><circle cx="108" cy="162" r="3" fill="#fff"/><rect x="50" y="116" width="24" height="26" rx="5" ${L('butter')}/><rect x="126" y="116" width="24" height="26" rx="5" ${L('butter')}/><path d="M62 116v26M50 129h24M138 116v26M126 129h24" ${ST('#fff',3)}/>`],
+palette:['调色盘',`<path d="M98 32c50 0 86 30 86 70 0 26-20 32-38 30-16-2-24 6-20 20 5 16-6 26-30 26-50 0-82-34-82-74s34-72 84-72z" ${L('wood')}/><path d="M36 78c12-20 32-31 56-33" ${ST('#fff',6)} opacity=".45"/><ellipse cx="82" cy="150" rx="13" ry="11" fill="#f6f4f9"/><circle cx="48" cy="112" r="14" ${R('pink')}/><circle cx="66" cy="76" r="14" ${R('butter')}/><circle cx="104" cy="60" r="14" ${R('sage')}/><circle cx="142" cy="78" r="14" ${R('sky')}/><circle cx="152" cy="108" r="11" ${R('lilac')}/><g transform="rotate(38 120 96)"><rect x="115" y="70" width="10" height="106" rx="5" ${C('clay')}/><rect x="114" y="54" width="12" height="20" ${C('steel')}/><path d="M113 56c-3-16 2-26 7-34 5 8 10 18 7 34z" ${L('ink')}/></g>`],
+flask:['烧瓶',`<path d="M82 24h36v50l46 88q10 26-18 26H54q-28 0-18-26l46-88z" fill="#f4f8fb"/><path d="M82 24h36v50l46 88q10 26-18 26H54q-28 0-18-26l46-88z" ${L('sky')} opacity=".45"/><path d="M60 118c14-8 26 6 42 0s24-6 38 0l21 42q9 24-15 24H54q-24 0-15-24z" ${L('sage')}/><circle cx="82" cy="150" r="7" ${W(.6)}/><circle cx="112" cy="138" r="5" ${W(.6)}/><circle cx="118" cy="164" r="8" ${W(.45)}/><rect x="74" y="12" width="52" height="14" rx="7" ${C('steel')}/><path d="M90 34v42l-32 62" ${ST('#fff',6)} opacity=".8"/>`],
+bell:['哑铃',`<g transform="rotate(-24 100 100)"><rect x="50" y="90" width="100" height="20" ${C('steel')}/><path d="M50 94h100" ${ST('#fff',4)} opacity=".7"/><rect x="34" y="50" width="26" height="100" rx="12" ${C('pink')}/><rect x="140" y="50" width="26" height="100" rx="12" ${C('pink')}/><rect x="14" y="64" width="24" height="72" rx="11" ${C('pink')}/><rect x="162" y="64" width="24" height="72" rx="11" ${C('pink')}/></g>`],
+mobile:['手机',`<g transform="rotate(-8 92 104)"><rect x="42" y="14" width="98" height="178" rx="22" ${L('pink')}/><rect x="49" y="21" width="84" height="164" rx="16" fill="#fffafa"/><rect x="77" y="28" width="28" height="8" rx="4" fill="#3b3d4b"/><rect x="57" y="46" width="32" height="44" rx="7" ${L('sky')}/><rect x="94" y="46" width="32" height="56" rx="7" ${L('butter')}/><rect x="57" y="96" width="32" height="56" rx="7" ${L('sage')}/><rect x="94" y="108" width="32" height="44" rx="7" ${L('lilac')}/><rect x="74" y="171" width="34" height="4" rx="2" fill="#c9c5d2"/></g><path d="M130 22h44q14 0 14 14v24q0 14-14 14h-22l-14 14V74h-8q-14 0-14-14V36q0-14 14-14z" ${L('clay')}/><path d="M152 63c-19-12-14-26-5-24 3 1 5 3 5 6 0-3 2-5 5-6 9-2 14 12-5 24z" fill="#fff"/>`],
+pencil:['铅笔',`<g transform="rotate(38 100 100)"><rect x="80" y="2" width="40" height="24" rx="9" ${C('pink')}/><rect x="80" y="20" width="40" height="18" ${C('steel')}/><path d="M80 26h40M80 32h40" ${ST('#a3a9b6',1.6)}/><path d="M80 38h40v108H80z" ${C('butter')}/><path d="M93 38v108M107 38v108" ${ST('#c99f49',1.6)} opacity=".6"/><path d="M80 146q7-6 13.300 0 6.700-6 13.400 0 6.600-6 13.300 0l-20 48z" ${C('cream')}/><path d="M92.500 176h15L100 194z" ${L('ink')}/></g>`],
+tape:['纸胶带',`<path d="M150 120l40 4-5 7 5 7-5 7 5 7-46-2z" ${L('sage')}/><path d="M28 78v76c0 18 30 30 66 30s66-12 66-30V78z" ${C('sage')}/><path d="M28 104c8 16 34 26 66 26s58-10 66-26M28 130c8 16 34 26 66 26s58-10 66-26" ${ST('#fff',5)} opacity=".5"/><ellipse cx="94" cy="76" rx="66" ry="32" fill="#eef3e8"/><ellipse cx="94" cy="76" rx="66" ry="32" ${ST('#a9c09a',2)} opacity=".6"/><ellipse cx="94" cy="76" rx="40" ry="19" ${L('wood')}/><path d="M54 76c0 11 18 19 40 19s40-8 40-19c0 7-18 11-40 11s-40-4-40-11z" fill="#8c6a42" opacity=".45"/><ellipse cx="94" cy="80" rx="33" ry="13" fill="#f6f4f9"/>`],
+button:['纽扣',`<circle cx="100" cy="100" r="80" ${L('sage')}/><circle cx="100" cy="100" r="62" ${R('sage')}/><circle cx="100" cy="100" r="62" ${ST('#74916d',2.5)} opacity=".45"/>${[[82,82],[118,82],[82,118],[118,118]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="#5f7a59"/><circle cx="${x+1}" cy="${y+2}" r="7" fill="#f6f4f9"/>`).join('')}<path d="M82 82l36 36M118 82l-36 36" ${ST('#fbecc0',6)}/><path d="M36 84c6-22 20-36 42-44" ${ST('#fff',7)} opacity=".6"/>`],
+candle:['蜡烛',`<path d="M100 44c-15-13-9-26 0-38 9 12 15 25 0 38z" ${L('butter')}/><path d="M100 42c-6-6-4-12 0-18 4 6 6 12 0 18z" fill="#dc9d80"/><path d="M100 62V44" ${ST('#3b3d4b',4)}/><path d="M46 74v92c0 13 24 22 54 22s54-9 54-22V74z" ${C('lilac')}/><ellipse cx="100" cy="74" rx="54" ry="16" fill="#f0e9f7"/><ellipse cx="100" cy="76" rx="42" ry="10.500" fill="#d9cbe9"/><path d="M100 64v12" ${ST('#3b3d4b',4)}/><rect x="68" y="108" width="64" height="50" rx="7" fill="#fffdfb"/><path d="M82 126h36M90 140h20" ${ST('#c3b2da',4)}/><path d="M57 94v66" ${ST('#fff',6)} opacity=".45"/>`],
+cassette:['磁带',`<rect x="14" y="42" width="172" height="116" rx="14" ${L('sky')}/><rect x="28" y="54" width="144" height="70" rx="8" fill="#fffdfb"/><rect x="28" y="54" width="144" height="16" rx="8" ${L('clay')}/><path d="M42 80h70" ${ST('#d6d4de',4)}/><rect x="52" y="90" width="96" height="28" rx="14" ${L('ink')}/><circle cx="68" cy="104" r="10" fill="#fff"/><circle cx="132" cy="104" r="10" fill="#fff"/>${[68,132].map(x=>`<path d="M${x} 96v16M${x-8} 104h16" ${ST('#9aa0ae',3)}/>`).join('')}<path d="M54 158l8-24h76l8 24z" fill="#83a6c2" opacity=".55"/><circle cx="76" cy="148" r="4" fill="#fff"/><circle cx="124" cy="148" r="4" fill="#fff"/>`]
+};
+const pic=(k,c='')=>`<svg class="thing ${c}" viewBox="0 0 200 200" aria-hidden="true"><g filter="url(#cut)">${(THINGS[k]||THINGS.button)[1]}</g></svg>`;
+
+/* 每本书配一个物件：在这台电脑上按书名和目录里的字来配，不发给任何人；配得不对，点物件自己换。记在浏览器里 */
+const RULES=[['badge pencil',/求职|面试|简历|职场|职业|工作|岗位|招聘|产品经理|career|\bjobs?\b|interview|resume/i],['tea yarn candle',/心理|情绪|焦虑|疗愈|咨询|人格|自我|内心|抑郁|治愈|识人|共情|压力|psycholog|emotion|therap/i],['yarn',/大脑|脑科学|认知|思维|神经|记忆|思考|\bbrain|cogniti|\bmind/i],['letter',/恋爱|爱情|亲密|关系|婚姻|情感|沟通|书信|来信|\blove|relationship|letters?\b/i],['plant',/植物|花草|树|成长|婴|幼儿|儿童|育儿|孩子|garden|plant|child|infant|growth/i],['computer',/(?<![A-Za-z])AI(?![A-Za-z])|人工智能|编程|代码|程序|软件|算法|Claude|GPT|\bcode|computer|software/],['mobile',/小红书|抖音|社交媒体|运营|自媒体|流量|互联网|social media/i],['abacus',/统计|回归|数据|数学|概率|SPSS|statistic|regression|\bdata|\bmath/i],['lens',/研究|论文|文献|访谈|观察|调查|证据|侦探|推理|research|study|detective/i],['clock',/时间|效率|习惯|睡眠|早起|拖延|历史|\btime|habit|sleep|history/i],['gourd',/中医|养生|健康|经络|气血|本草|medicine|health/i],['camera',/摄影|照片|影像|电影|镜头|photo|\bfilm/i],['palette',/审美|艺术|设计|绘画|美学|色彩|穿搭|\bart\b|design|aesthetic/i],['piggy',/理财|投资|财富|金钱|赚钱|商业|经济|基金|money|financ|invest/i],['suitcase',/旅行|漫步|城市|地理|文化|远方|travel|journey|\bcity/i],['phones',/声音|音乐|播客|朗读|podcast|music|\bvoice/i],['pot',/美食|料理|食谱|烹饪|做饭|cook|\bfood|recipe/i],['lamp',/学习|课程|教育|考试|读书|笔记|阅读|教学|learn|education|course|lamp|night/i],['boat',/小说|故事|童话|散文|诗|船|江|海|novel|\bstory|\bsea\b/i],['house',/家族|家庭|家史|装修|生活|\bhome|family|\bhouse/i],['flask',/科学|化学|生物|物理|实验|science|chemi|biolog/i],['bell',/运动|健身|减肥|跑步|fitness|sport/i]], SPARE=['button','tape','cassette','candle','pencil'];
+let things={};try{things=JSON.parse(localStorage.things||'{}')}catch(e){}
+const fits=d=>{const t=d.chapters.map(c=>c.title).join(' ');return RULES.map(([k,r])=>[k.split(' '),(r.test(d.title)?4:0)+Math.min(3.5,(t.match(new RegExp(r,'gi'))||[]).length)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1])};      // 书名里有的算 4 分，章名里每出现一次算 1 分
+function pickThing(d){const used=docs.map(x=>x.id!==d.id&&things[x.id]).filter(Boolean),l=[...fits(d).slice(0,2).flatMap(x=>x[0]),...SPARE];return l.find(k=>!used.includes(k))||l[0]}
+const thingOf=id=>THINGS[things[id]]?things[id]:'button', obj=id=>`<div class="pic" data-thing="${id}">${pic(thingOf(id))}</div>`;
+function setThing(id,k){things[id]=k;localStorage.things=JSON.stringify(things)}
+
+const PROMISE={rules:'原文',raw:'原文（逐字原样）',rewritten:'改写稿'};
+let docs=[], voices={}, book=null, ch=null, ver='new', data=null, books={}, take=null, tl=[], now=null, gen={}, sort=localStorage.sort||'heard', lastScroll=0, view=localStorage.view==='all'?'all':'one', peekText=false, panel=false, edit=false, shown=-1;      // view：听的时候一屏一句，还是整章正文
+const doc=id=>docs.find(d=>d.id===id), mode=()=>ver==='orig'?'rules':'rewritten';
+const VGROUPS=[['聊天感（中英文都能念）',k=>k.includes('Multilingual')],['普通话',k=>/^zh-CN-[A-Z]/.test(k)],['带口音',k=>/^zh-(TW|CN-[a-z])/.test(k)]];
+const vgroups=f=>VGROUPS.map(([g,t])=>[g,Object.entries(voices).filter(([k])=>t(k))]).filter(x=>x[1].length).map(([g,l])=>f(g,l)).join('');
+const SAMPLE='小周昨天加班到十点，回家路上还在想那句话。阿宁问他：“你是不是不开心？”他愣了一下，说：“没有啊。”其实呢，他就是有点累，也不知道该怎么开口。要是换成你，你会怎么说？';
+const vname=v=>{const k=Object.keys(voices).find(k=>k.includes('-'+v+'Neural'));return k?voices[k].split('（')[0]:v};
+const takes=(d,i,v)=>d.chapters[i].audios.filter(a=>v==='orig'?a.mode!=='rewritten':a.mode==='rewritten');
+const made=d=>d.chapters.filter(c=>c.audios.length), secs=d=>made(d).reduce((a,c)=>a+Math.max(...c.audios.map(x=>x.seconds)),0);
+const est=(n,en)=>n/(en?14:4.8), about=s=>s<50?'约 '+Math.max(5,Math.round(s/5)*5)+' 秒':s<3570?'约 '+Math.max(1,Math.round(s/60))+' 分钟':'约 '+(s/3600).toFixed(1)+' 小时';      // 1 倍速时长：中文每秒约 4.8 字，按实际生成的朗读量出来的
+const whole=d=>d.chapters.reduce((a,c)=>a+(c.audios.length?Math.max(...c.audios.map(x=>x.seconds)):est(c.chars,d.lang==='en')),0);
+const wantVoice=en=>{const v=localStorage['voice-'+(en?'en':'zh')];return voices[v]?v:en?'en-US-AvaMultilingualNeural':'zh-CN-XiaoxiaoNeural'};      // 上次选的声音
+const heard=d=>(d.progress&&d.progress.heard)||[];
+
+const bare=t=>t.replace(/[（(【\[][^）)】\]]*[）)】\]]\s*$/,'').trim()||t, wide=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)>0x2e80?1:.56),0);
+
+function status(d){const n=d.chapters.length,m=made(d).length,h=heard(d).length;
+  return !m?`${n} 章，全本${about(whole(d))}`:`${n} 章里做好 ${m} 章，${mins(secs(d))}${h?`，听完 ${h} 章`:''}`}
+
+/* ---------- 书架 ---------- */
+function resumeOf(){if(now&&doc(now.did))return{d:doc(now.did),ch:now.ch,file:now.file,t:pos()};
+  const p=docs.filter(d=>d.progress&&d.progress.file&&d.chapters[d.progress.ch]&&d.chapters[d.progress.ch].audios.some(a=>a.file===d.progress.file)).sort((a,b)=>b.progress.at-a.progress.at)[0];
+  if(p)return{d:p,ch:p.progress.ch,file:p.progress.file,t:p.progress.t};
+  let best=null;for(const d of docs)for(const c of d.chapters)for(const a of c.audios)if(!best||a.seconds>best.s)best={d,ch:c.i,file:a.file,t:0,s:a.seconds};return best}
+let homeId=null,homeS=null;
+async function home(flash=[]){
+  book=ch=take=null;tl=[];panel=edit=false;drawer(false);document.title='朗读小站';const r=resumeOf();
+  const by={heard:(a,b)=>((b.progress||{}).at||0)-((a.progress||{}).at||0)||b.id.localeCompare(a.id),added:(a,b)=>b.id.localeCompare(a.id),name:(a,b)=>a.title.localeCompare(b.title,'zh')}[sort];
+  const o=r?r.d:docs.slice().sort(by)[0],rest=docs.filter(d=>d!==o).sort(by);homeId=o&&o.id;homeS=null;
+  const add=`<button class="link" data-a="paste">粘贴文字</button><button class="pill" data-a="pick" title="也可以把文件直接拖到页面上">${svg('<path d="M10 4v12M4 10h12" stroke-width="2.4"/>')}添加文档</button>`;
+  $('#view').innerHTML=!o?`<header class="top home-top"><div class="start"></div><div class="mid"><h1>朗读小站</h1><span>还没有书</span></div></header><section class="hero"><div class="pic">${pic('boat')}</div><h2 class="fat">把文档拖进来，就能听</h2><p class="sub">Word、PDF、MD、TXT 都行，可以从桌面或下载文件夹直接拖到这个页面。</p><div class="bar"><button class="pill big main" data-a="pick">选择文件</button><button class="pill big quiet" data-a="paste">粘贴文字</button></div></section>`:
+  `<header class="top home-top"><div class="start"></div><div class="mid"><h1>朗读小站</h1><span>${docs.length} 本书</span></div><div class="end">${add}</div></header>
+   <section class="hero" aria-label="上次听到"><button data-a="book" data-id="${o.id}" aria-label="打开${esc(o.title)}">${obj(o.id)}</button><h2 class="fat ${wide(bare(o.title))>13?'long':''}">${esc(bare(o.title))}</h2><p class="sub" id="hc">${r?esc(o.chapters[r.ch].title):'还没有做好的朗读'}</p><p class="last" id="hs">${r?'':'打开目录，点下载图标，就开始准备。'}</p>
+    <div class="bar">${r?`<button class="pill big main" id="rb" data-a="resume">${MINI.play}<span>${r.t>1?`从 ${clock(r.t)} 继续听`:'开始听'}</span></button><button class="pill big quiet" data-a="book" data-id="${o.id}">看目录</button>`:`<button class="pill big main" data-a="book" data-id="${o.id}">打开目录</button>`}</div></section>
+   ${rest.length?`<section class="shelf" aria-label="书架">${rest.map(d=>`<button data-a="book" data-id="${d.id}" class="${flash.includes(d.id)?'new':''}" title="${esc(d.title)}">${obj(d.id)}<b>${esc(bare(d.title))}</b><small>${status(d)}</small></button>`).join('')}</section>`:''}
+   <footer class="foot note">${docs.length>2?`<select id="sort" aria-label="书架排序"><option value="heard">最近听的在前</option><option value="added">最近添加的在前</option><option value="name">按书名</option></select>`:''}<p>文档只存在这台电脑上。点「生成朗读」或目录里的下载图标时，那一章的文字会发给 OpenAI 改写、发给微软合成声音，私密内容别用。</p></footer>`;
+  if($('#sort'))$('#sort').value=sort;
+  if(r){const t=await timeline(r.d.id,r.file),s=t.filter(x=>x.t0<=r.t+.3&&x.kind!=='heading').pop();if($('#hs')&&s&&r.t>1&&!homeS)$('#hs').textContent='上次听到：'+s.text;homeLive()}
+}
+/* 回到书架也接着念：中间那本跟着显示念到的那一句 */
+function homeLive(){if(book||!now||now.did!==homeId||!$('#rb'))return;const T=nowTl(),s=T[kAt(T,pos())],d=doc(now.did);if(!d||!s)return;
+  if(homeS!==s){homeS=s;$('#hs').textContent=s.text}$('#hc').textContent=d.chapters[now.ch].title;const l=au.paused?(pos()>1?`从 ${clock(pos())} 继续听`:'开始听'):'正在念，打开正文';if($('#rb').lastChild.textContent!==l)$('#rb').lastChild.textContent=l}
+const timeline=(id,f)=>fetch(`/api/docs/${id}/audio/${f.replace('.mp3','.timeline.json')}`).then(r=>r.ok?r.json():[]).catch(()=>[]);
+
+/* ---------- 一本书 ---------- */
+function openBook(id,i){
+  const d=doc(id);if(!d)return home();book=id;document.title=d.title+' - 朗读小站';panel=edit=false;
+  if(i==null)i=d.progress&&d.progress.file&&d.chapters[d.progress.ch]?d.progress.ch:(made(d)[0]||d.chapters[0]).i;
+  $('#view').innerHTML=`<div class="page"><header class="top"><div class="start"><button class="back" data-a="home" aria-label="返回书架">${svg('<path d="M12.5 3.5 6 10l6.5 6.5" stroke-width="2.4"/>')}</button><button class="pill only-s" data-a="toc">目录</button></div><div class="mid"><h1 title="${esc(d.title)}">${esc(d.title)}</h1><span id="cap"></span></div><div class="end" id="tools"></div></header>
+   <div class="scrim" data-a="toc"></div><aside class="side"><p class="note">${esc(d.kind||'MD')}，${count(d.chars)}，1 倍速听完${about(whole(d))}，<span id="bst"></span></p><div id="bookbar"></div><ul class="toc" id="toc" aria-label="目录"></ul><div class="tools"><button class="link" data-a="rename" data-id="${id}">改名</button><button class="link" data-a="thing">换物件</button><button class="link bad" data-a="deldoc" data-id="${id}">删除这本</button></div></aside>
+   <main class="stage" id="stage" data-view="${view}"><button data-a="thing" title="换个物件" aria-label="换个物件，现在是${THINGS[thingOf(id)][0]}">${obj(id)}</button><div id="script"></div></main><aside id="panel" aria-label="声音和稿子" hidden></aside></div>`;
+  scrollTo(0,0);openCh(i);if(!(books[id]&&books[id].state==='running'))pollBook(id)}
+const drawer=on=>document.body.classList.toggle('toc-open',on);
+function toc(){const d=doc(book);if(!d||!$('#toc'))return;$('#bst').textContent=made(d).length?`做好 ${made(d).length} 章`:'还没生成朗读';bookbar(d);
+  const y=$('#toc').scrollTop,f=document.activeElement,fk=$('#toc').contains(f)&&f.dataset.a&&`[data-a="${f.dataset.a}"][data-i="${f.dataset.i}"]`;
+  $('#toc').innerHTML=(d.chapters.some(c=>c.todo)?`<li class="tip note"><span>点 ${MINI.get} 提前准备那一章，可以连点几章。做好变成 ${MINI.play}，点一下就开始念。文字会发给 OpenAI 改写、发给微软合成声音。</span></li>`:'')+d.chapters.map(c=>{
+    const g=gen[book+'/'+c.i],run=g&&g.state==='running',a=c.audios.length?Math.max(...c.audios.map(x=>x.seconds)):0,on=now&&now.did===book&&now.ch===c.i&&!au.paused,t=esc(c.title);
+    const st=run?(g.stage==='queue'?'排队中':g.stage==='rewrite'?`改写中${g.total>1?` ${g.done}/${g.total}`:''}`:'生成声音中'):g&&g.state==='error'?'没做成':on?'正在听':a?(heard(d).includes(c.i)?'听完 ':'')+clock(a):about(est(c.chars,d.lang==='en'));
+    const [ico,tip,dis]=run?(g.stage==='queue'?[MINI.off,'取消排队']:[MINI.busy,'正在准备',1]):on?[MINI.pause,'暂停']:c.todo?[MINI.get,`提前准备：改写，用${vname2(wantVoice(c.en))}的声音生成朗读`]:a?[MINI.play,'进去并开始念']:[];
+    return `<li class="${c.i===ch?'on':''}"><button class="go" data-a="ch" data-i="${c.i}" ${c.i===ch?'aria-current="true"':''}><span class="t">${t}</span><span title="${c.chars} 字" class="st ${g&&g.state==='error'?'err':a?'ok':''}">${st}</span></button>${ico?`<button class="prep" data-a="prep" data-i="${c.i}" title="${tip}" aria-label="${tip}：${t}" ${dis?'disabled':''}>${ico}</button>`:'<span class="prep"></span>'}</li>`}).join('');
+  $('#toc').scrollTop=y;if(fk&&$('#toc '+fk))$('#toc '+fk).focus({preventScroll:true})}
+/* 目录右边的图标：没做的排队准备，排队中的取消，做好的直接念 */
+async function prep(i){const b=book,k=b+'/'+i,g=gen[k],c=doc(b).chapters[i];
+  if(now&&now.did===b&&now.ch===i&&!au.paused&&!(g&&g.state==='running'))return au.pause();
+  if(g&&g.state==='running'){if(g.stage!=='queue')return;const r=await api('DELETE',`/api/docs/${b}/ch/${i}/prep`);if(!r.ok||gen[k]!==g)return;delete gen[k]}
+  else if(c.todo){try{await api('POST',`/api/docs/${b}/ch/${i}/prep`,{voice:wantVoice(c.en)})}catch(e){return toast(`「${c.title}」没排上：${e.message}`,1)}watch(b,i,'rewritten',false,'queue')}
+  else return listen(b,i);
+  if(book===b){toc();if(ch===i&&!$('#rw'))script()}}
+function listen(b,i){const d=doc(b);if(!d)return;const l=takes(d,i,'new').length?takes(d,i,'new'):d.chapters[i].audios,v=wantVoice(d.chapters[i].en);if(!l.length)return openBook(b,i);
+  const p=d.progress||{},a=l.find(x=>x.file===p.file)||l.find(x=>vid(x.voice)===v)||l[0];play(b,i,a.file,p.file===a.file?p.t:0);book===b?openCh(i):openBook(b,i)}
+async function openCh(i,keep){
+  const d=doc(book);ch=i;if(!keep)ver=now&&now.did===book&&now.ch===i&&now.mode!=='rewritten'?'orig':'new';
+  take=null;edit=peekText=false;shown=-1;toc();const b=book;const j=await api('GET',`/api/docs/${b}/ch/${i}`);if(b!==book||i!==ch)return;data=j;
+  const g=await api('GET',`/api/docs/${b}/ch/${i}/synth`);if(g.state==='running'&&!gen[b+'/'+i])watch(b,i,mode());if(b===book&&i===ch)script()}
+async function script(editing){edit=!!editing;const d=doc(book),b=book,i=ch;if(!d||!data)return;
+  const list=takes(d,i,ver),cur=now&&now.did===b&&now.ch===i&&list.find(a=>a.file===now.file);take=cur||list.find(a=>take&&a.file===take.file)||list[0]||null;
+  if(take){const f=take.file,t=await timeline(b,f);if(b!==book||i!==ch||!take||take.file!==f)return;tl=t}else tl=[];paint()}
+function paint(){
+  const d=doc(book);if(!d||!data||!$('#stage'))return;const c=d.chapters[ch],list=takes(d,ch,ver),g=gen[book+'/'+ch],over=c.chars>20000,want=wantVoice(data.en),cur=mine(),busy=g&&g.state==='running';
+  const fresh=ver==='new'&&!data.rewritten,other=fresh&&takes(d,ch,'orig')[0],h2=`<h2 class="fat ${wide(c.title)>13?'long':''}">${esc(c.title)}</h2>`,gs=`<span id="gs" class="note gs" role="status">${over?`这一章 ${c.chars} 字，超过一次 2 万字的上限，生成不了。`:g?gtext(g):''}</span>`;
+  const about=ver==='orig'?(data.en?'读的是你的原文，只去掉了符号、网址和括号里的出处，句子没有改写。':'读的是你的原文，只去掉了符号、网址和括号里的出处，把数字换成读法，句子没有改写。'):fresh?'点一下，GPT 会把这一章改成适合听的口语稿，再念出来。你听到的和看到的是同一份稿子。这一章的文字会发给 OpenAI 和微软，私密内容别用。':'听到的和看到的是同一份改写稿，意思不变，措辞和原文不同。';
+  const make=`<div class="bar"><select id="voice" aria-label="声音">${vopts(want)}</select><select id="rate" aria-label="语速"><option value="-10%">慢一点</option><option value="+0%" selected>正常语速</option><option value="+15%">快一点</option></select></div><button class="pill ${list.length?'':'big main'}" data-a="synth" ${over||busy&&g.stage!=='queue'?'disabled':''}>${golabel(list,want)}</button><div class="bar links"><button class="link" data-a="voices">试听声音</button>${ver==='new'?`<button class="link" data-a="editrw">${fresh?'我自己改':'修改稿子'}</button>${fresh?'':'<button class="link" data-a="redo">重新改写</button>'}`:''}${take||peekText?'':`<button class="link" data-a="peektext">${fresh||ver==='orig'?'先看看原文':'先看看改写稿'}</button>`}</div>`;
+  const row=a=>{const on=now&&now.did===book&&now.file===a.file&&!now.br&&!au.paused;return `<li><button class="dot sm ${take===a?'':'soft'}" data-a="play" data-f="${esc(a.file)}" aria-label="${on?'暂停':'听'}${esc(vname(a.voice))}念的">${on?MINI.pause:MINI.play}</button><span class="grow"><b>${esc(vname(a.voice))}</b><span class="note">${clock(a.seconds)}${a.mode==='raw'?'，逐字原样':''}</span></span><button class="link bad" data-a="delaud" data-f="${esc(a.file)}">删除</button></li>`};
+  const mode_=edit?'edit':!take?(peekText?'all':'make'):view,P=$('#panel'),py=P.scrollTop;$('#stage').dataset.view=mode_;$('#cap').textContent=`第 ${ch+1} 章，共 ${d.chapters.length} 章`;
+  $('#tools').innerHTML=`<div class="seg" role="group" aria-label="读哪个版本"><button data-a="ver" data-v="new" aria-pressed="${ver==='new'}">改写稿</button><button data-a="ver" data-v="orig" aria-pressed="${ver==='orig'}">原文</button></div>${take&&!edit?`<button class="pill" data-a="panel" aria-expanded="${panel}">声音和稿子</button>`:''}`;
+  if(!take||edit)panel=false;P.hidden=!panel;P.innerHTML=take&&!edit?`<div class="hd"><h2 class="fat">声音和稿子</h2><button class="x" data-a="panel" aria-label="关上">${MINI.off}</button></div><p class="note">${about}</p>${ver==='new'&&!fresh?verdict(data.check):''}<h3>做好的朗读</h3><ul class="takes">${list.map(row).join('')}</ul><h3>换个声音，或者重做这一章</h3><div class="make">${make}</div>`:'';P.scrollTop=py;
+  if(edit){$('#script').innerHTML=`${h2}<div class="edit"><div class="bar"><button class="pill" data-a="copy">复制改写提示词和这一章</button><span class="note grow" id="cp">想用别的 AI 改，就粘给它，把改好的稿子贴到下面。</span></div><textarea id="rw" placeholder="把改好的稿子贴在这里。一行一段，标题行以 # 开头。" aria-label="改写稿">${esc(data.rewritten)}</textarea><div class="bar"><button class="pill main" data-a="saverw">保存改写稿</button><button class="link" data-a="canceledit">不改了</button><span class="err" id="rwe"></span></div></div>`;return}
+  if(!take){$('#script').innerHTML=`${h2}<div class="make"><p class="note">${about}${other?`<br>这一章有一条原文版的朗读（${clock(other.seconds)}），点上面的「原文」去听。`:''}</p>${make}</div>${gs}${peekText?`<div class="text" id="text">${plainText(fresh)}</div><div class="acts"><button class="pill" data-a="peektext">收起文字</button></div>`:''}`;return}
+  const p=d.progress||{},at=p.file===take.file?p.t:0,acts=`<div class="acts">${cur?'':`<button class="pill main" data-a="play" data-f="${esc(take.file)}">${MINI.play}${at>1?`从 ${clock(at)} 继续听`:'开始听'}</button>`}<button class="pill ${cur?'':view==='one'?'quiet':''}" data-a="expand">${view==='one'?svg('<path d="M4 5h12M4 10h12M4 15h8"/>')+'展开整章':svg('<path d="M3 8.500h14M3 12.500h9" stroke-width="3"/>')+'收回，只看一句'}</button></div>`;
+  shown=-1;
+  if(view==='one'){$('#script').innerHTML=`<div class="say"><button id="big" class="fat" data-a="expand" title="展开整章"></button></div><div class="hop" id="hop"></div>${acts}${gs}`;one(kShow());return}
+  const hd=tl[0]&&tl[0].kind==='heading'&&plain([tl[0]])===c.title.replace(/[^\p{L}\p{N}]/gu,'')&&!(tl[1]&&tl[1].b===tl[0].b);let h='',last=null;tl.forEach((s,k)=>{if(hd&&!k)return;if(s.b!==last){h+=(last===null?'':'</p>')+`<p class="${s.kind}">`;last=s.b}h+=`<span class="s" data-a="jump" data-k="${k}">${esc(s.text)}</span>${/[⺀-￯]$/.test(s.text)?'':' '}`});
+  $('#script').innerHTML=`${hd?h2.replace(/>([^<]*)</,'><span class="s" data-a="jump" data-k="0">$1</span><'):h2}${gs}<div class="text" id="text">${tl.length?h+'</p>':plainText(fresh)}</div>${acts}`;live();follow(true)}
+const plainText=fresh=>(ver==='orig'||fresh?(Array.isArray(data.spoken)?data.spoken:data.spoken.split('\n').filter(Boolean).map(x=>['para',x])):data.rewritten.split('\n').filter(x=>x.trim()).map(x=>[x.startsWith('#')?'heading':'para',x.replace(/^[#\-\s]+/,'')])).filter(([k,x],n)=>n||k!=='heading'||x.replace(/[^\p{L}\p{N}]/gu,'')!==doc(book).chapters[ch].title.replace(/[^\p{L}\p{N}]/gu,'')).map(([k,x])=>`<p class="${k}">${esc(x)}</p>`).join('');
+
+/* 一屏一句：大字是正在念的，下面小字是下一句 */
+function one(k){const b=$('#big');if(!b)return;const s=tl[k],n=tl[k+1],was=shown;shown=k;if(!s){b.textContent=doc(book).chapters[ch].title;return fitBig()}
+  b.textContent=s.text;if(was>=0&&was!==k){b.classList.remove('in');void b.offsetWidth;b.classList.add('in')}
+  $('#hop').innerHTML=`<button data-a="hop" data-d="-1" aria-label="上一句" ${k?'':'disabled'}>${svg('<path d="M12.500 4 6.500 10l6 6"/>')}</button><button data-a="hop" data-d="1" ${n?'':'disabled'} aria-label="下一句">${n?`<span>${esc(n.text)}</span>`:'<span>这一章的最后一句</span>'}${n?svg('<path d="m7.500 4 6 6-6 6"/>'):''}</button>`;fitBig()}
+function fitBig(){const b=$('#big');if(!b)return;const n=wide(b.textContent),m=innerWidth<=860,box=b.parentElement;let f=n<=10?66:n<=22?54:n<=44?44:n<=80?36:30;if(m)f=Math.round(f*.62);
+  const st=$('#stage');b.style.fontSize=f+'px';const room=Math.max(140,parseFloat(getComputedStyle(st).minHeight)-(st.offsetHeight-box.offsetHeight))-24;while(f>18&&b.offsetHeight>room){f-=2;b.style.fontSize=f+'px'}}
+function hop(d){const k=shown+d;if(!take||!tl[k])return;play(book,ch,take.file,Math.max(.01,tl[k].t0));if(!$('#big'))return;if(!now||!now.br)one(k);paintActs()}
+const paintActs=()=>{const b=$('.acts [data-a=play]');if(b&&mine())b.remove()};
+
+/* 正在念的时候，念到的那句最深，其余退后 */
+const live=()=>{const x=$('#text');if(x)x.classList.toggle('live',mine()&&!au.paused)};
+const nowTl=()=>now&&(now.br?now.br.tl:now.tl)||[], beats=()=>{if(now&&total())$('#fill').style.width=Math.min(100,pos()/total()*100)+'%'};addEventListener('resize',()=>fitBig());
+$('.seek').addEventListener('pointermove',e=>{const T=nowTl(),b=$('.seek').getBoundingClientRect(),x=e.clientX-b.left,p=$('#peek');if(!T.length||e.pointerType==='touch')return;const s=T[kAt(T,x/b.width*T[T.length-1].t1)];p.textContent=s.text.length>60?s.text.slice(0,58)+'……':s.text;p.hidden=false;p.style.left=Math.max(0,Math.min(x-p.offsetWidth/2,b.width-p.offsetWidth))+'px'});
+$('.seek').addEventListener('pointerleave',()=>$('#peek').hidden=true);
+
+/* 换页时，点到的物件走过去 */
+const still=()=>!document.startViewTransition||document.hidden||matchMedia('(prefers-reduced-motion:reduce)').matches;
+const flip=fn=>{if(still())return fn();const v=document.startViewTransition(fn);v.ready.catch(()=>{});v.finished.catch(()=>{})};
+function go(fn,id){const tag=()=>{const e=$(`[data-thing="${id}"]`);if(e)e.style.viewTransitionName='thing'};if(still())return fn();
+  tag();const v=document.startViewTransition(()=>{fn();tag()});v.ready.catch(()=>{});v.finished.catch(()=>{}).then(()=>$$('[data-thing]').forEach(e=>e.style.viewTransitionName=''))}
+
+/* ---------- 生成 ---------- */
+const verdict=c=>{if(!c)return '';const lost=[...c.miss,...c.hedges];return `<p class="note" style="margin-top:4px">${lost.length||c.ratio<.6?`<span class="err">核对时发现：${lost.length?`这些词在改写稿里没找到：${lost.slice(0,8).map(esc).join('、')}${lost.length>8?' 等':''}。`:''}${c.ratio<.6?'改写稿比原文短很多，可能删了内容。':''}</span>和原文对一下，或点「重新改写」。`:'已自动核对：原文里的数字和「不能、可能」这类词都还在。'}</p>`};
+const gtext=g=>g.state==='running'?(g.stage==='queue'?'排队中，前面的做完就轮到这一章。等不及就点「生成朗读」，马上开始。':g.stage==='rewrite'?`GPT 正在改写${g.total>1?`，${g.done}/${g.total} 段`:''}，${Math.round((Date.now()-g.t0)/1000)} 秒。一章大约一两分钟，可以先去看别的。`:`正在生成声音，${Math.round((Date.now()-g.t0)/1000)} 秒。`):g.state==='error'?`没生成成功：${g.msg}`:'';
+const golabel=(l,v)=>!l.length?(ver==='new'&&!data.rewritten?'改写并生成朗读':'生成朗读'):l.some(a=>a.mode===mode()&&v.includes('-'+a.voice+'Neural'))?'重新生成（替换这条）':'用这个声音再生成一条';
+async function synth(redo){const b=book,i=ch,m=mode();
+  try{await api('POST',`/api/docs/${b}/ch/${i}/synth`,{mode:m,voice:$('#voice').value,rate:$('#rate').value,redo:redo===true});panel=false;watch(b,i,m);toc();script()}catch(e){$('#gs').textContent=e.message}}
+function watch(b,i,m,quiet,stage){const k=b+'/'+i,g=gen[k]={state:'running',stage,t0:Date.now()},here=()=>book===b&&ch===i;
+  const T=setInterval(async()=>{let j;try{j=await api('GET',`/api/docs/${b}/ch/${i}/synth`)}catch(e){j={state:'error',msg:e.message}}
+    if(gen[k]!==g||g.state!=='running')return clearInterval(T);
+    if(j.state==='queued'){if(g.stage!=='queue'){g.stage='queue';toc()}if(here()&&$('#gs'))$('#gs').textContent=gtext(g);return}
+    if(j.state==='idle'){clearInterval(T);delete gen[k];g.state='done';toc();if(here()&&!$('#rw'))script();return}      // 取消了，或者程序重启过
+    if(j.state==='running'){const was=g.stage,n=g.done;Object.assign(g,{stage:j.stage,done:j.done,total:j.total});if(was==='queue'){g.t0=Date.now();if(here()&&!$('#rw'))script()}if(was!==g.stage||n!==g.done)toc();if(was==='rewrite'&&g.stage==='voice'&&here()&&mode()===m&&!$('#rw')){data=await api('GET',`/api/docs/${b}/ch/${i}`);await load();if(here())script()}      // 稿子先出来，先看着
+      if(here()&&$('#gs'))$('#gs').textContent=gtext(g);return}
+    clearInterval(T);const d0=doc(b);if(j.state==='error'){g.state='error';g.msg=j.msg||'';if(here()&&$('#gs'))$('#gs').textContent=gtext(g);else if(d0)toast(`「${d0.chapters[i].title}」没生成成功：${g.msg}`,1);toc();return}
+    delete gen[k];g.state='done';await load();if(!doc(b))return;
+    if(book===b)toc();if(here()){if(!$('#rw'))script()}else{if(!quiet)toast(`「${doc(b).chapters[i].title}」可以听了`,0,'去听',()=>listen(b,i));if(!book)home()}},1200)}
+
+/* ---------- 整本 ---------- */
+function bookbar(d){const el=$('#bookbar'),B=books[d.id],todo=d.chapters.filter(c=>c.todo);if(!el)return;
+  el.innerHTML=B&&B.state==='running'?`<span>整本改写中：第 ${Math.min(B.done+1,B.todo.length)} 章，共 ${B.todo.length} 章</span><button class="link" data-a="stopbook">${B.stop?'做完这一章就停':'停下'}</button>`:todo.length>1?`<button class="pill" data-a="allbook">整本改写并生成</button>`:''}
+async function pollBook(id){const old=books[id],B=await api('GET',`/api/docs/${id}/book`).catch(()=>null);if(!B||B.state==='idle')return;books[id]=B;
+  if(B.state==='running'){if(B.ch!=null&&!gen[id+'/'+B.ch]&&doc(id)){watch(id,B.ch,'rewritten',true);if(book===id&&ch===B.ch&&!$('#rw'))script()}if(book===id)toc();setTimeout(()=>pollBook(id),2500)}
+  else if(old&&old.state==='running'){await load();if(!doc(id))return;if(book===id)toc();toast(B.failed.length?`「${doc(id).title}」有 ${B.failed.length} 章没做成：${B.msg}`:B.stop?'已经停下，做好的都留着':`「${doc(id).title}」整本做好了`,B.failed.length>0)}}
+
+/* ---------- 边听边换声音 ----------
+   已经有这个声音的整章朗读：跳到同一句接着放。还没有：先只合成正在听的那一句，马上出声，后面一段一段接着念；
+   听到第二段时在后台生成整章，做好后在段落之间换过去。now.br 有值，就表示正在一段一段地念。 */
+let turn=0, pick=0, asking=null;      // asking：选了、还没出声的那个声音
+const vid=tag=>Object.keys(voices).find(k=>k.includes('-'+tag+'Neural')), voiceNow=()=>now.br?now.br.v:vid(now.voice);
+const plain=T=>T.map(s=>s.text).join('').replace(/[^\p{L}\p{N}]/gu,'');
+const kAt=(T,t)=>{let k=0;T.forEach((s,i)=>{if(s.t0<=t+.05)k=i});return k};
+const same=(A,k,B)=>{const b=A[k].b;let n=0,m=0,r=-1;for(let i=k-1;i>=0&&A[i].b===b;i--)n+=plain([A[i]]).length;B.forEach((s,i)=>{if(s.b!==b)return;if(r<0||m<=n+1)r=i;m+=plain([s]).length});return Math.max(0,r)};      // 两个声音断句可能不同，按段落和字数对位置
+const pos=()=>now&&now.br?now.br.tl[brK()].t0:!now||au.readyState?au.currentTime:now.want||0, total=()=>now&&now.br?now.br.tl[now.br.tl.length-1].t1:au.duration;
+function brK(){const {c,k,tl:T}=now.br;if(!c)return k;const n=c.e-c.k;if(c.sents.length===n){let j=0;c.sents.forEach((s,q)=>{if(s[0]<=au.currentTime+.05)j=q});return c.k+j}
+  const L=T.slice(c.k,c.e).map(s=>s.text.length),x=(au.duration?au.currentTime/au.duration:0)*L.reduce((a,b)=>a+b,0);let m=0,j=0;L.forEach((l,q)=>{if(m<=x)j=q;m+=l});return c.k+j}
+async function pickVoice(v,page){
+  if(!voices[v])return;
+  if(now&&(!page||now.did===book&&now.ch===ch&&now.file===(take&&take.file)))return speak(now.did,now.ch,now.file,v,pos());
+  if(!take)return;const p=doc(book).progress;return speak(book,ch,take.file,v,p&&p.file===take.file?p.t:0)}
+async function speak(did,i,file,v,t){                        // 原来的声音先不停，新声音的第一句一到就换
+  const old=now&&now.br,my=++pick,ok=()=>my===pick;asking=v;const A=doc(did).chapters[i].audios.find(a=>a.file===file),T=await timeline(did,file);if(!ok())return;const k=kAt(T,t);
+  if(await whole2(did,i,A,T,k,v,ok)||!ok())return;
+  const br={v,tl:T,k,n:0,c:null,next:null,rate:$('#rate')?$('#rate').value:'+0%',asked:!!(old&&old.v===v&&old.asked)};
+  $('#player').hidden=false;$('#pv').innerHTML=vopts(v);$('#ps').textContent=`正在换成${vname2(v)}……`;
+  try{await(br.next=fetchClip(br,k))}catch(e){if(!ok())return;asking=null;toast(`没换成${vname2(v)}：${e.message.slice(0,60)}`,1);if(now)nowbar();else $('#player').hidden=true;return}
+  if(!ok())return;asking=null;now={did,ch:i,file,mode:A.mode,voice:A.voice,br};if(book===did&&ch===i){ver=A.mode==='rewritten'?'new':'orig';script()}step(++turn)}
+const vname2=v=>voices[v].split('（')[0];
+async function whole2(did,i,A,T,k,v,ok){      // 有这个声音的整章，而且念的是同一份稿子，就换过去
+  const B=doc(did).chapters[i].audios.find(a=>a.mode===A.mode&&vid(a.voice)===v);if(!B)return false;
+  const U=B===A?T:await timeline(did,B.file);if(!ok())return true;if(plain(U)!==plain(T))return false;
+  now=null;play(did,i,B.file,Math.max(.01,U[same(T,k,U)].t0));if(book===did&&ch===i){ver=B.mode==='rewritten'?'new':'orig';script()}return true}
+function fetchClip(br,k){const T=br.tl;let e=k+1;if(br.n)while(e<T.length&&T[e].b===T[k].b)e++;      // 第一次只念一句，出声快
+  const text=T.slice(k,e).map(s=>s.text).join(/[\u4e00-\u9fff]/.test(T[k].text)?'':' ');
+  const p=api('POST','/api/clip',{text,voice:br.v,rate:br.rate,kind:T[k].kind}).then(r=>({k,e,sents:r.sents,url:'data:audio/mpeg;base64,'+r.audio}));p.catch(()=>{});return p}
+async function step(my){
+  const {did,ch:i,file,br}=now,A=doc(did).chapters[i].audios.find(a=>a.file===file);
+  try{
+    if(br.n&&A&&!asking&&(await whole2(did,i,A,br.tl,br.k,br.v,()=>my===turn)||my!==turn))return;
+    const c=await(br.next||fetchClip(br,br.k));if(my!==turn)return;
+    br.c=c;br.n++;br.next=c.e<br.tl.length?fetchClip(br,c.e):null;
+    au.src=c.url;au.playbackRate=+$('#spd').value;await au.play().catch(()=>{});if(my!==turn)return;nowbar();
+    if(br.n>1&&!br.asked)api('POST',`/api/docs/${did}/ch/${i}/synth`,{mode:now.mode,voice:br.v,rate:br.rate}).then(()=>{br.asked=true;watch(did,i,A.mode,true);if(book===did)toc()}).catch(()=>{});      // 这一章正在生成别的，下一段再试
+  }catch(e){if(my!==turn)return;const t=br.tl[br.k].t0,b=A&&vid(A.voice)!==br.v;now=null;toast(`没换成${vname2(br.v)}：${e.message.slice(0,60)}。${b?'先用原来的声音接着念。':''}`,1);if(b)play(did,i,file,t);else{$('#player').hidden=true}if(book===did&&ch===i)script()}}
+function nowbar(msg){const d=doc(now.did);$('#player').hidden=false;$('#pt').textContent=d.chapters[now.ch].title;$('#ps').textContent=msg||asking&&`正在换成${vname2(asking)}……`||`${PROMISE[now.mode]}，${vname2(voiceNow())}，${d.title}`;
+  $('#pv').innerHTML=vopts(asking||voiceNow());if(book===now.did)toc()}
+const vopts=w=>vgroups((g,l)=>`<optgroup label="${g}">${l.map(([k,v])=>`<option value="${k}" ${k===w?'selected':''}>${v}</option>`).join('')}</optgroup>`);
+
+/* ---------- 播放 ---------- */
+function play(did,i,file,t=0){const d=doc(did),a=d.chapters[i].audios.find(x=>x.file===file);if(!a)return;
+  if(now&&now.br&&now.did===did&&now.file===file)return speak(did,i,file,now.br.v,t||pos());
+  if(now&&now.did===did&&now.file===file){if(t!=null&&t>0){au.currentTime=t;now.want=t}return au.play().catch(()=>{})}
+  save();turn++;pick++;asking=null;now={did,ch:i,file,mode:a.mode,voice:a.voice,want:t};const n=now;timeline(did,file).then(t=>{n.tl=t;beats()});au.src=`/api/docs/${did}/audio/${file}`;au.playbackRate=+$('#spd').value;
+  if(t)au.addEventListener('loadedmetadata',()=>{au.currentTime=t},{once:true});au.play().catch(()=>{});
+  nowbar()}
+function save(done){if(!now||!doc(now.did)||!total())return;const d=doc(now.did),h=new Set(heard(d));if(done||pos()>total()*.95)h.add(now.ch);
+  d.progress={ch:now.ch,file:now.file,t:done?0:pos(),heard:[...h],at:Date.now()/1000};api('PUT',`/api/docs/${now.did}/progress`,d.progress).catch(()=>{})}
+const mine=()=>!!(now&&now.did===book&&now.ch===ch&&take&&take.file===now.file);
+/* 该显示哪一句：正在念的那句；没在念就是上次停下的那句 */
+function kShow(){if(mine())return now.br?brK():kAt(tl,pos());const p=(doc(book)||{}).progress;return p&&take&&p.file===take.file?kAt(tl,p.t):0}
+function follow(force){if(!take||!tl.length||edit||!book)return;
+  if(view==='one'){const k=kShow();if(k!==shown||force===true)one(k);return}
+  if(!mine()&&force!==true)return;
+  const k=kShow(),old=$('.s.on'),el=$(`.s[data-k="${k}"]`);if(!el||el===old)return;if(old)old.classList.remove('on');el.classList.add('on');shown=k;
+  if(force!==true&&(Date.now()-lastScroll<4000||au.paused))return;if(force===true&&!k)return;
+  el.scrollIntoView({block:'center',behavior:force===true||matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+const syncBtn=()=>{$('#pp').innerHTML=au.paused?ICON.play:ICON.pause;$('#pp').setAttribute('aria-label',au.paused?'播放':'暂停');if(book&&now&&now.did===book){toc();$$('.takes [data-a=play]').forEach(b=>{const on=b.dataset.f===now.file&&!now.br&&!au.paused;b.innerHTML=on?MINI.pause:MINI.play;b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/^(暂停|听)/,on?'暂停':'听'))})}document.body.classList.toggle('playing',!!now&&!au.paused);live();homeLive()};
+let tick=0;au.ontimeupdate=()=>{if(!now)return;$('#t0').textContent=clock(pos());if(total()){$('#t1').textContent=clock(total());if(!(now.br&&now.br.drag)&&(document.activeElement!==$('#seek')||!au.seeking))$('#seek').value=pos()/total()*1000}beats();homeLive();follow();if(Date.now()-tick>5000){tick=Date.now();if(!au.paused)save()}};
+au.onplay=syncBtn;au.onpause=()=>{syncBtn();if(!au.ended)save()};
+au.onended=()=>{if(now.br&&now.br.next){now.br.k=now.br.c.e;return step(turn)}
+  save(1);const v=voiceNow(),d=doc(now.did),n=d&&d.chapters.slice(now.ch+1).find(c=>c.audios.length);if(n){const l=n.audios.filter(x=>x.mode===now.mode),a=l.find(x=>vid(x.voice)===v)||l[0]||n.audios[0],show=book===d.id&&ch===now.ch;if(vid(a.voice)===v)play(d.id,n.i,a.file);else speak(d.id,n.i,a.file,v,0);if(show)openCh(n.i)}else syncBtn()};
+const seekTo=t=>{if(!now)return;t=Math.max(0,Math.min(t,total()-.1));if(now.br)speak(now.did,now.ch,now.file,now.br.v,t);else au.currentTime=t};
+$('#seek').oninput=e=>{$('#fill').style.width=e.target.value/10+'%';if(now&&now.br)now.br.drag=true;else if(au.duration)au.currentTime=e.target.value/1000*au.duration};$('#seek').onchange=e=>{if(now&&now.br)seekTo(e.target.value/1000*total())};
+$('#pv').onchange=e=>{const v=e.target.value,s=$('#voice');localStorage['voice-'+(data&&data.en?'en':'zh')]=v;if(s){s.value=v}pickVoice(v)};$('#spd').onchange=e=>au.playbackRate=+e.target.value;
+addEventListener('wheel',()=>lastScroll=Date.now(),{passive:true});addEventListener('touchmove',()=>lastScroll=Date.now(),{passive:true});addEventListener('pagehide',()=>save());
+
+/* ---------- 导入 ---------- */
+function toast(msg,bad,act,fn){const e=document.createElement('div');e.className='toast'+(bad?' bad':'');e.innerHTML=`<div></div>`;e.firstChild.textContent=msg;const b=document.createElement('button');b.textContent=act||'知道了';b.onclick=()=>{e.remove();if(fn)fn()};e.append(b);$('#toasts').append(e);if(!bad)setTimeout(()=>e.remove(),7000);return e}
+async function importFiles(files){files=[...files];const ok=[];
+  for(const [k,f] of files.entries()){const w=toast(`正在读「${f.name}」${files.length>1?`（${k+1}/${files.length}）`:''}`);w.lastChild.remove();
+    try{const r=await fetch('/api/import',{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f}),j=await r.json();if(!r.ok)throw new Error(r.status===404?'程序还是旧版，按页面顶部的提示重开一次。':j.error);
+      ok.push(j.id);if(j.duplicate)toast(`「${j.title}」书架上已经有了，没有重复添加。`)}
+    catch(e){toast(`「${f.name}」没加进来。${e instanceof TypeError?'读不到这个文件，如果拖的是文件夹，请拖里面的文件；如果程序已经关了，请重新打开。':e.message}`,1)}w.remove()}
+  if(!ok.length)return;await load();if(files.length===1)openBook(ok[0]);else{await home(ok);toast(`${ok.length} 本已放进书架`)}}
+$('#file').onchange=e=>{importFiles(e.target.files);e.target.value=''};
+let depth=0;const isFile=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+addEventListener('dragenter',e=>{if(isFile(e)){e.preventDefault();depth++;$('#drop').classList.add('on')}});addEventListener('dragover',e=>{if(isFile(e)){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+addEventListener('dragleave',e=>{if(isFile(e)&&--depth<=0){depth=0;$('#drop').classList.remove('on')}});addEventListener('drop',e=>{if(!isFile(e))return;e.preventDefault();depth=0;$('#drop').classList.remove('on');if(dlg.open)dlg.close();importFiles(e.dataTransfer.files)});
+
+/* ---------- 点击 ---------- */
+const ask=(h,ok)=>{dlg.innerHTML=h;dlg.showModal();const f=dlg.querySelector('form');f.onsubmit=async e=>{e.preventDefault();try{await ok();dlg.close()}catch(x){dlg.querySelector('.err').textContent=x.message}}};
+const foot=(t,bad)=>`<div class="err" role="alert"></div><div class="bar"><button type="button" class="link" data-a="close">取消</button><button class="pill main ${bad?'bad':''}">${t}</button></div></form>`;
+const stopIf=t=>{if(now&&t()){turn++;pick++;asking=null;au.pause();au.removeAttribute('src');now=null;$('#player').hidden=true}};
+const demo=new Audio();let demoing=null;
+const demoUI=()=>$$('.vlist [data-a=demo]').forEach(b=>{const on=b.dataset.v===demoing;b.innerHTML=on?MINI.pause:MINI.play;b.setAttribute('aria-pressed',on)});
+const demoStop=()=>{demo.pause();demoing=null;demoUI()};demo.onended=demoStop;demo.onerror=()=>{if(demoing){demoStop();$('#vmsg').textContent='这段试听没放出来，刷新页面再试。'}};dlg.addEventListener('close',demoStop);
+const ACT={voices:()=>{const cur=$('#voice').value;dlg.innerHTML=`<h2 class="fat">试听声音</h2><p class="note">每个声音念的都是这一段（虚构的）：${SAMPLE}<br>选好以后，正在听的那一章会从同一句接着用新声音念。</p><div class="vlist">${vgroups((g,l)=>`<h3>${g}</h3>${l.map(([k,v])=>`<div class="row ${k===cur?'on':''}"><button class="dot sm soft" data-a="demo" data-v="${k}" aria-label="听${esc(v)}">${MINI.play}</button><span class="grow"><b>${v.split('（')[0]}</b>${(v.match(/（(.*)）/)||[,''])[1]}</span>${k===cur?'<span class="note">正在用</span>':`<button class="link" data-a="usevoice" data-v="${k}">用这个</button>`}</div>`).join('')}`)}</div><div class="err" id="vmsg" role="alert"></div><div class="bar"><button class="pill" data-a="close">关闭</button></div>`;dlg.showModal()},
+  demo:b=>{const v=b.dataset.v;if(demoing===v)return demoStop();au.pause();$('#vmsg').textContent='';demoing=v;demo.src=`/voices/${v}.mp3`;demo.play().catch(()=>{});demoUI()},
+  usevoice:b=>{const s=$('#voice');s.value=b.dataset.v;s.dispatchEvent(new Event('change',{bubbles:true}));dlg.close()},
+  prep:b=>prep(+b.dataset.i),home:()=>go(()=>{home();scrollTo(0,0)},book),pick:()=>$('#file').click(),close:()=>dlg.close(),book:b=>go(()=>openBook(b.dataset.id),b.dataset.id),ch:b=>{openCh(+b.dataset.i);drawer(false);scrollTo(0,0)},ver:b=>{ver=b.dataset.v;take=null;peekText=false;script()},
+  synth:()=>synth(),redo:()=>ask(`<form><h2 class="fat">重新改写这一章？</h2><p>现在这份改写稿会被替换，朗读也会重新生成。</p>${foot('重新改写')}`,async()=>{await synth(true)}),stopbook:async()=>{await api('DELETE',`/api/docs/${book}/book`);if(books[book])books[book].stop=true;toc()},
+  allbook:()=>{const d=doc(book),t=d.chapters.filter(c=>c.todo),n=t.reduce((a,c)=>a+c.chars,0),skip=d.chapters.filter(c=>!c.todo&&!takes(d,c.i,'new').length).length,id=book;ask(`<form><h2 class="fat">整本改写并生成？</h2><p>一共 ${t.length} 章、${count(n)}，做好后能听${about(est(n,d.lang==='en'))}。一章一章做，每章大约一两分钟，可以边做边听，也可以随时停下。${skip?`参考文献、索引和超过 2 万字的章会跳过（${skip} 章）。`:''}</p><p>这些文字会发给 OpenAI（用你的 ChatGPT 会员改写）和微软（合成声音），私密内容别用。</p>${foot('开始')}`,async()=>{books[id]=await api('POST',`/api/docs/${id}/book`,{voice:$('#voice')?$('#voice').value:(d.lang==='en'?'en-US-AvaMultilingualNeural':'zh-CN-XiaoxiaoNeural')});toc();pollBook(id)})},
+  expand:()=>{view=localStorage.view=view==='one'?'all':'one';lastScroll=0;flip(()=>paint())},peektext:()=>{peekText=!peekText;paint()},hop:b=>hop(+b.dataset.d),panel:()=>{panel=!panel;paint()},toc:()=>drawer(),
+  thing:()=>{const id=book,cur=thingOf(id);dlg.innerHTML=`<h2 class="fat">换个物件</h2><p class="note">书架上用它代表这本书。</p><div class="things" style="margin-top:14px">${Object.entries(THINGS).map(([k,v])=>`<button data-a="usething" data-k="${k}" class="${k===cur?'on':''}" aria-pressed="${k===cur}">${pic(k)}${v[0]}</button>`).join('')}</div><div class="bar"><button class="pill" data-a="close">关闭</button></div>`;dlg.showModal()},
+  usething:b=>{setThing(book,b.dataset.k);$$(`[data-thing="${book}"]`).forEach(e=>e.innerHTML=pic(b.dataset.k));dlg.close()},
+  editrw:()=>{panel=false;script(true)},canceledit:()=>script(),
+  copy:async()=>{try{await navigator.clipboard.writeText(data.prompt);$('#cp').textContent='已复制，去粘给 AI。'}catch(e){$('#cp').textContent='浏览器不让复制，换 Chrome 或 Safari 打开再试。'}},
+  saverw:async()=>{const t=$('#rw').value.trim();if(!t&&!data.rewritten){$('#rwe').textContent='先把改好的稿子贴进来。';return}await api('PUT',`/api/docs/${book}/ch/${ch}/rewritten`,{text:t});await load();data.rewritten=t;data.check=null;toc();script()},
+  play:b=>{const f=b.dataset.f;take=doc(book).chapters[ch].audios.find(a=>a.file===f);if(now&&now.did===book&&now.file===f)return now.br?speak(book,ch,f,vid(take.voice),pos()):au.paused?au.play():au.pause();const p=doc(book).progress;play(book,ch,f,p&&p.file===f?p.t:0);script()},
+  jump:b=>{if(getSelection().toString())return;lastScroll=0;play(book,ch,take.file,Math.max(.01,tl[+b.dataset.k].t0));shown=-1;paint()},
+  resume:()=>{const r=resumeOf();if(now&&now.did===r.d.id){if(au.paused)au.play().catch(()=>{});return go(()=>openBook(now.did,now.ch),now.did)}play(r.d.id,r.ch,r.file,r.t);go(()=>openBook(r.d.id,r.ch),r.d.id)},toggle:()=>au.paused?au.play().catch(()=>{}):au.pause(),back:()=>seekTo(pos()-15),fwd:()=>seekTo(pos()+15),'goto-now':()=>now&&openBook(now.did,now.ch),
+  delaud:b=>{const f=b.dataset.f,d=book,i=ch;ask(`<form><h2 class="fat">删除这条朗读？</h2><p>文档还在，之后可以重新生成。</p>${foot('删除',1)}`,async()=>{stopIf(()=>now.did===d&&now.file===f);await api('DELETE',`/api/docs/${d}/audio/${f}`);await load();toc();if(ch===i)script()})},
+  deldoc:b=>{const d=doc(b.dataset.id);ask(`<form><h2 class="fat">删除「${esc(d.title)}」？</h2><p>书架上的这份文档和它的 ${d.chapters.reduce((a,c)=>a+c.audios.length,0)} 条朗读都会删掉，找不回来。你电脑里的原文件不受影响。</p>${foot('删除这本',1)}`,async()=>{stopIf(()=>now.did===d.id);await api('DELETE',`/api/docs/${d.id}`);await load();home()})},
+  rename:b=>{const d=doc(b.dataset.id);ask(`<form><h2 class="fat">改书名</h2><input type="text" id="nm" aria-label="书名" value="${esc(d.title)}">${foot('保存')}`,async()=>{await api('PUT',`/api/docs/${d.id}`,{title:$('#nm').value});await load();book?openBook(d.id,ch):home()});$('#nm').select()},
+  paste:()=>{ask(`<form><h2 class="fat">粘贴文字</h2><input type="text" id="pn" placeholder="书名，不填就用第一行" aria-label="书名"><textarea id="px" placeholder="在这里粘贴" aria-label="文字"></textarea>${foot('放进书架')}`,async()=>{const j=await api('POST','/api/docs',{title:$('#pn').value,text:$('#px').value});await load();openBook(j.id)});$('#px').focus()}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&ACT[b.dataset.a])ACT[b.dataset.a](b)});
+document.addEventListener('change',e=>{if(e.target.id==='sort'){sort=localStorage.sort=e.target.value;home()}if(e.target.id==='voice'){localStorage['voice-'+(data.en?'en':'zh')]=e.target.value;$('[data-a=synth]').textContent=golabel(takes(doc(book),ch,ver),e.target.value);pickVoice(e.target.value,true)}});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&now&&!dlg.open&&!e.target.closest('button,input,textarea,select')){e.preventDefault();ACT.toggle()}
+  else if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&book&&take&&view==='one'&&!edit&&!dlg.open&&!e.target.closest('input,textarea,select')){e.preventDefault();hop(e.key==='ArrowRight'?1:-1)}
+  else if(e.key==='Escape'&&!dlg.open&&(panel||document.body.classList.contains('toc-open'))){drawer(false);if(panel){panel=false;paint()}}});
+async function load(){docs=await api('GET','/api/docs');docs.slice().sort((a,b)=>a.id.localeCompare(b.id)).filter(d=>!THINGS[things[d.id]]).sort((a,b)=>((fits(b)[0]||[])[1]||0)-((fits(a)[0]||[])[1]||0)).forEach(d=>setThing(d.id,pickThing(d)))}
+document.body.insertAdjacentHTML('beforeend',DEFS);$('#dropic').innerHTML=pic('letter');
+(async()=>{syncBtn();try{voices=await api('GET','/api/voices');await load();fetch('/api/version').then(r=>r.ok?r.json():{}).then(v=>$('#old').hidden=v.version>=6);docs.forEach(d=>d.chapters.forEach(c=>c.job&&watch(d.id,c.i,'rewritten')));home()}catch(e){$('#view').innerHTML=`<div class="hero"><div class="pic">${pic('candle')}</div><h2 class="fat">程序没在运行</h2><p class="sub">双击「启动朗读小站」，再刷新这个页面。</p></div>`}})();
+</script>
+</body>
+</html>

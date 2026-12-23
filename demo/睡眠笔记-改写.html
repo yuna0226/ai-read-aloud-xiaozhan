@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>示例_改写稿</title><style>
+body{margin:0;background:#f6efe2;color:#2b2420;font:17px/1.9 "Songti SC","Noto Serif SC",Georgia,serif}
+.w{max-width:680px;margin:0 auto;padding:20px 18px 120px}h1{font-size:22px;letter-spacing:.1em}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fffaf0;border-top:1px solid #d9ccb4;padding:10px 16px;display:flex;gap:12px;align-items:center}
+.bar audio{flex:1;min-width:0}select{font:inherit;padding:2px 6px}
+.s{cursor:pointer;border-radius:4px;padding:1px 2px}.s:hover{background:#efe3cb}.s.on{background:#f3c9b9;color:#7a1f0e}
+.h{display:block;font-weight:700;margin-top:1.2em}.hint{color:#7a6d5e;font-size:13px}.br{display:block;height:.5em}</style></head>
+<body><div class="w"><h1>示例_改写稿</h1><div class="hint">点任意一句，从那里开始听；正在读的一句会高亮。</div><div id="t"></div></div>
+<div class="bar"><audio id="a" controls src="睡眠笔记-改写.mp3"></audio><select id="r" title="倍速"><option>0.8</option><option selected>1</option><option>1.25</option><option>1.5</option></select></div>
+<script>
+const T=[{"t0": 0.1, "t1": 2.07, "text": "睡眠与记忆", "kind": "heading", "b": 0}, {"t0": 3.29, "t1": 7.34, "text": "睡眠不够，第二天记东西的效率会变差。", "kind": "para", "b": 1}, {"t0": 7.29, "t1": 13.88, "text": "有研究发现，睡眠被剥夺以后，海马体的活动大约下降了百分之四十。", "kind": "para", "b": 1}, {"t0": 14.84, "t1": 16.12, "text": "机制", "kind": "heading", "b": 2}, {"t0": 17.81, "t1": 24.27, "text": "在慢波睡眠的阶段，海马体会把白天的记忆回放一遍，交给新皮层。", "kind": "para", "b": 3}, {"t0": 24.22, "t1": 29.04, "text": "另外，快速眼动睡眠负责整合情绪方面的记忆。", "kind": "para", "b": 3}, {"t0": 29.04, "t1": 32.99, "text": "要是缺了这一段，情绪反应就会更强烈。", "kind": "para", "b": 3}, {"t0": 33.95, "t1": 35.16, "text": "注意", "kind": "heading", "b": 4}, {"t0": 36.92, "t1": 38.8, "text": "有两点要提醒。", "kind": "para", "b": 5}, {"t0": 38.74, "t1": 48.23, "text": "第一，午睡二十到三十分钟是有帮助的，但要是超过九十分钟，可能会睡进深睡眠，醒来反而昏沉。", "kind": "para", "b": 5}, {"t0": 48.23, "t1": 54.3, "text": "第二，这个结论来自实验室里的样本，不能直接套用到所有人身上。", "kind": "para", "b": 5}, {"t0": 55.26, "t1": 57.14, "text": "运动与情绪", "kind": "heading", "b": 6}, {"t0": 58.36, "t1": 67.16, "text": "每周运动三次，每次三十分钟，强度中等，可以让轻度低落的情绪评分改善大约百分之十五。", "kind": "para", "b": 7}, {"t0": 68.11, "t1": 69.38, "text": "做法", "kind": "heading", "b": 8}, {"t0": 71.08, "t1": 74.73, "text": "快走、骑车都可以，关键是坚持。", "kind": "para", "b": 9}, {"t0": 74.68, "t1": 78.72, "text": "刚开始不要追求强度，先把习惯养成。", "kind": "para", "b": 9}], a=document.getElementById('a'), box=document.getElementById('t'), els=[];
+T.forEach((s,i)=>{
+  if(i && T[i-1].b!==s.b) box.append(Object.assign(document.createElement('span'),{className:'br'}));
+  const e=document.createElement('span'); e.className='s'+(s.kind==='heading'?' h':''); e.textContent=s.text;
+  e.onclick=()=>{a.currentTime=s.t0; a.play()}; box.append(e, ' '); els.push(e);
+});
+let cur=-1;
+a.ontimeupdate=()=>{const t=a.currentTime; const k=T.findIndex(s=>t>=s.t0 && t<s.t1+0.3);
+  if(k>=0 && k!==cur){ if(cur>=0) els[cur].classList.remove('on'); els[k].classList.add('on'); els[k].scrollIntoView({block:'center',behavior:'smooth'}); cur=k; }};
+const m=location.hash.match(/s=(\d+)/); if(m&&T[+m[1]]){cur=+m[1]; els[cur].classList.add('on'); a.addEventListener('loadedmetadata',()=>{a.currentTime=T[cur].t0}); els[cur].scrollIntoView({block:'center'});}  // #s=N 直接定位到第 N 句
+document.getElementById('r').onchange=e=>a.playbackRate=+e.target.value;
+</script></body></html>

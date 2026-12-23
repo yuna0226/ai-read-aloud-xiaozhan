@@ -1,0 +1,23 @@
+[
+ {
+  "t0": 0.05,
+  "t1": 0.94,
+  "text": "Dusk",
+  "kind": "heading",
+  "b": 0
+ },
+ {
+  "t0": 3.02,
+  "t1": 7.22,
+  "text": "Every evening, the lamplighter walked the same nine streets.",
+  "kind": "para",
+  "b": 1
+ },
+ {
+  "t0": 7.22,
+  "t1": 11.42,
+  "text": "He said the ninth was the only one that ever changed.",
+  "kind": "para",
+  "b": 1
+ }
+]

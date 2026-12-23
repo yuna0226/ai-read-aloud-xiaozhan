@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 150" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="16" role="img" aria-label="工作流程：文档，自动分章，改写成口语稿，核对，合成声音，边听边看">
+<rect width="1080" height="150" rx="20" fill="#f6f4f9"/>
+<g stroke="#a99fd0" stroke-width="2.5" stroke-linecap="round"><path d="M170 75h16M348 75h16M526 75h16M704 75h16M882 75h16"/></g>
+<g fill="#fff" stroke="#e6e2ee"><rect x="22" y="38" width="144" height="74" rx="18"/><rect x="200" y="38" width="144" height="74" rx="18"/><rect x="378" y="38" width="144" height="74" rx="18"/><rect x="556" y="38" width="144" height="74" rx="18"/><rect x="734" y="38" width="144" height="74" rx="18"/><rect x="912" y="38" width="146" height="74" rx="18"/></g>
+<g fill="#22304a" text-anchor="middle" font-weight="700"><text x="94" y="70">拖进文档</text><text x="272" y="70">自动分章</text><text x="450" y="70">改写成口语稿</text><text x="628" y="70">自动核对</text><text x="806" y="70">合成声音</text><text x="985" y="70">边听边看</text></g>
+<g fill="#646274" text-anchor="middle" font-size="12.5"><text x="94" y="93">Word、PDF、MD</text><text x="272" y="93">在本机完成</text><text x="450" y="93">GPT，点了才发</text><text x="628" y="93">数字和限定词</text><text x="806" y="93">微软在线声音</text><text x="985" y="93">一句一句跟着亮</text></g></svg>

@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一、为什么睡前总想听点什么</title><style>
+body{margin:0;background:#f6efe2;color:#2b2420;font:17px/1.9 "Songti SC","Noto Serif SC",Georgia,serif}
+.w{max-width:680px;margin:0 auto;padding:20px 18px 120px}h1{font-size:22px;letter-spacing:.1em}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fffaf0;border-top:1px solid #d9ccb4;padding:10px 16px;display:flex;gap:12px;align-items:center}
+.bar audio{flex:1;min-width:0}select{font:inherit;padding:2px 6px}
+.s{cursor:pointer;border-radius:4px;padding:1px 2px}.s:hover{background:#efe3cb}.s.on{background:#f3c9b9;color:#7a1f0e}
+.h{display:block;font-weight:700;margin-top:1.2em}.hint{color:#7a6d5e;font-size:13px}.br{display:block;height:.5em}</style></head>
+<body><div class="w"><h1>一、为什么睡前总想听点什么</h1><div class="hint">点任意一句，从那里开始听；正在读的一句会高亮。</div><div id="t"></div></div>
+<div class="bar"><audio id="a" controls src="ch0-rewritten-Yunxi.mp3"></audio><select id="r" title="倍速"><option>0.8</option><option selected>1</option><option>1.25</option><option>1.5</option></select></div>
+<script>
+const T=[{"t0": 0.1, "t1": 3.87, "text": "一、为什么睡前总想听点什么", "kind": "heading", "b": 0}, {"t0": 5.09, "t1": 8.83, "text": "天黑以后，眼睛先累了，耳朵还醒着。", "kind": "para", "b": 1}, {"t0": 8.78, "t1": 15.2, "text": "林舟住在江边那几年的时候，每天晚上都会把白天没看完的稿子放给自己听。", "kind": "para", "b": 1}, {"t0": 15.2, "t1": 19.8, "text": "他说，听的时候，不用坐直，也不用找台灯。", "kind": "para", "b": 1}, {"t0": 20.77, "t1": 22.73, "text": "声音走得比眼睛慢。", "kind": "para", "b": 2}, {"t0": 22.68, "t1": 29.53, "text": "眼睛一扫就过去的句子，耳朵得等着一个字一个字念完，反而更容易听出哪里别扭。", "kind": "para", "b": 2}, {"t0": 30.5, "t1": 35.86, "text": "所以，他后来改稿子时养成了一个习惯：写完先念一遍。", "kind": "para", "b": 3}, {"t0": 35.81, "t1": 39.77, "text": "念不顺的地方，多半就是没想清楚的地方。", "kind": "para", "b": 3}], a=document.getElementById('a'), box=document.getElementById('t'), els=[];
+T.forEach((s,i)=>{
+  if(i && T[i-1].b!==s.b) box.append(Object.assign(document.createElement('span'),{className:'br'}));
+  const e=document.createElement('span'); e.className='s'+(s.kind==='heading'?' h':''); e.textContent=s.text;
+  e.onclick=()=>{a.currentTime=s.t0; a.play()}; box.append(e, ' '); els.push(e);
+});
+let cur=-1;
+a.ontimeupdate=()=>{const t=a.currentTime; const k=T.findIndex(s=>t>=s.t0 && t<s.t1+0.3);
+  if(k>=0 && k!==cur){ if(cur>=0) els[cur].classList.remove('on'); els[k].classList.add('on'); els[k].scrollIntoView({block:'center',behavior:'smooth'}); cur=k; }};
+const m=location.hash.match(/s=(\d+)/); if(m&&T[+m[1]]){cur=+m[1]; els[cur].classList.add('on'); a.addEventListener('loadedmetadata',()=>{a.currentTime=T[cur].t0}); els[cur].scrollIntoView({block:'center'});}  // #s=N 直接定位到第 N 句
+document.getElementById('r').onchange=e=>a.playbackRate=+e.target.value;
+</script></body></html>
